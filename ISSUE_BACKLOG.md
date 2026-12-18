@@ -252,7 +252,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Integration test against Azurite; blob keys/URLs never appear in API responses.
 
 ### EAIP-018 — Document upload API
-**Scope:** `POST /api/v1/documents` (multipart): extension + MIME + size validation from config; SHA-256 checksum; tenant-scoped dedup; transactional `documents` + `document_versions` + `ingestion_jobs` (`queued`) (the worker picks the job up from the table, ADR-0014; no internal enqueue call); `Idempotency-Key` support; orphan-blob cleanup on DB failure.
+**Scope:** `POST /api/v1/documents` (multipart): extension + MIME + size validation from config; SHA-256 checksum; tenant-scoped dedup; transactional `documents` + `document_versions` + `ingestion_jobs` (`queued`) (the worker picks the job up from the table, ADR-0014; no internal enqueue call); `Idempotency-Key` support (shared middleware per `docs/api/README.md`, plus a timer deleting expired keys); orphan-blob cleanup on DB failure.
 **Acceptance:** Duplicate content in same tenant returns existing document; same content in another tenant creates a new one; unsupported type → 415, oversize → 413; retry with same idempotency key creates one job.
 
 ### EAIP-019 — Document list, detail, and reindex APIs

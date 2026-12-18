@@ -42,6 +42,8 @@ uv run --no-project --with pyyaml python -c "import yaml,sys; [print(f\"{m.upper
 
 The AI service enforces the internal rules against the roles in the internal token, independently of the Node API's check.
 
+When the Node API reconciles a decided approval whose run is still waiting (see `docs/api/README.md`, "Long-running runs and recovery"), it calls resume with an internal token minted for the recorded approver (`approvals.decided_by`) and that user's current roles, not for whoever opened the run. If the approver no longer holds `approver`, the AI service refuses, the run stays waiting, and the refusal is audited.
+
 ## Tool rules (§10.3)
 
 Tools run inside the AI service with the `TrustedContext` of the run's actor. Tool names are provisional until EAIP-042 defines the registry.
@@ -57,13 +59,18 @@ A `viewer` can chat through the agent graph, but the router's data and investiga
 
 ## Database roles
 
-Each service connects with its own least-privilege role. Group roles (`NOLOGIN`) and their grants are created by migrations; login users with passwords are created outside migrations by a provisioning script that reads secrets from `.env` or Key Vault, so no password is ever committed.
+Each service connects with its own least-privilege role. Group roles (`NOLOGIN`) and their grants are created by migrations; login users with passwords are created outside migrations by a provisioning script that reads secrets from `.env` or Key Vault, so no password is ever committed. Each login user is a member of exactly one group role.
 
 | Role | Used by | Privileges |
 |---|---|---|
 | `eaip_owner` | Migration step | Owns all schemas and tables |
-| `eaip_api` | Node API | `SELECT`, `INSERT`, `UPDATE` on its tables in `app`; `INSERT`, `SELECT` on `action_audit`; no `ops` access |
-| `eaip_ai` | AI service and worker | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on its tables in `app` (chunk replacement needs `DELETE`); `INSERT`, `SELECT` on `action_audit`; checkpoint tables |
-| `eaip_sql_reader` | SQL tool only | `SELECT` on `ops` tables; `default_transaction_read_only = on`; `statement_timeout` set; subject to forced RLS |
+| `eaip_api` | Node API | `SELECT` on `app`; `INSERT`, `UPDATE` on its tables; `DELETE` on `idempotency_keys` (expired-key cleanup); `INSERT` on `action_audit`; no `ops` access |
+| `eaip_ai` | AI service and worker | `SELECT` on `app`; `INSERT`, `UPDATE`, `DELETE` on its tables (chunk replacement needs `DELETE`); `UPDATE (searchable_version_id)` on `documents`; `INSERT` on `action_audit`; checkpoint tables |
+| `eaip_sql_reader` | SQL tool only | `SELECT` on `ops` tables; subject to forced RLS |
 
-"Its tables" follows the writer split in [data-model.md](data-model.md#which-service-writes-what); both service roles may read every `app` table.
+"Its tables" follows the writer split in [data-model.md](data-model.md#which-service-writes-what).
+
+The SQL tool's read-only default and statement timeout must reach the session that runs the query. PostgreSQL applies `ALTER ROLE … SET` only to the role that logs in, not to members of a group, so both are applied twice:
+
+- the provisioning script sets `default_transaction_read_only = on` and `statement_timeout` on the SQL tool's login user;
+- the SQL tool starts every query transaction with `SET LOCAL transaction_read_only = on`, `SET LOCAL statement_timeout`, and `SET LOCAL app.tenant_id` (EAIP-044).

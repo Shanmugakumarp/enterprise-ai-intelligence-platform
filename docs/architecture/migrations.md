@@ -5,8 +5,9 @@ How the schema in [data-model.md](data-model.md) is created and changed. Tooling
 ## Files
 
 - Plain SQL in `db/migrations/`, named by dbmate as `YYYYMMDDHHMMSS_<description>.sql`, each with `-- migrate:up` and `-- migrate:down` sections.
-- One migration per change, added in the same PR as the code that needs it.
-- Development seed data lives in `db/seed/` as idempotent SQL (`INSERT … ON CONFLICT DO NOTHING`), applied after migrations locally and in CI only.
+- EAIP-011 creates the whole `app` schema at once, because the backlog schedules it as one foundation issue; after that, one migration per change, added in the same PR as the code that needs it.
+- Demo seed data (tenants, users, `ops` data) lives in `db/seed/` as idempotent SQL (`INSERT … ON CONFLICT DO NOTHING`). It is applied after migrations locally, in CI, and in the Azure demo deployment (EAIP-076), which needs seeded users for the development issuer and seeded `ops` data for the scenario. It is never applied to an environment holding real tenants.
+- `ops` tables have forced row-level security ([ADR-0020](../adr/0020-row-level-security-scope.md)), so the seed inserts each tenant's `ops` rows inside a transaction that first runs `SET LOCAL app.tenant_id` for that tenant.
 - Login users and passwords come from a provisioning script run with secrets from `.env` or Key Vault, never from migrations ([authorization.md](authorization.md#database-roles)).
 
 ## Order
@@ -20,7 +21,7 @@ Each issue adds its own migrations; the first set lands with EAIP-011.
 | EAIP-032 | `document_chunks.content_tsv` generated column and GIN index |
 | EAIP-039 | No dbmate migration; adds the checkpointer `.setup()` command to the migration step |
 | EAIP-043 | `ops` tables and their indexes (seed data in `db/seed/`) |
-| EAIP-044 | Forced row-level security policies on `ops` tables; `eaip_sql_reader` grants, `default_transaction_read_only`, and `statement_timeout` |
+| EAIP-044 | Forced row-level security policies on `ops` tables; `SELECT` grants to `eaip_sql_reader` (session settings are applied per [authorization.md](authorization.md#database-roles)) |
 | EAIP-081 | Only if the real embedding model's dimension differs from 1536: change the column type and re-embed |
 
 ## Running

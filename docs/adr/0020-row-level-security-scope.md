@@ -15,8 +15,9 @@ RLS on every table would also have to cover pooled connections shared across ten
 
 ## Decision
 
-- **RLS on every `ops` table**, forced (`ALTER TABLE … FORCE ROW LEVEL SECURITY`), with a policy `tenant_id = current_setting('app.tenant_id')::uuid`.
-- The SQL tool runs each query in its own transaction as the read-only `eaip_sql_reader` role and first runs `SET LOCAL app.tenant_id = '<tenant from TrustedContext>'`. If the setting is missing, `current_setting` raises and the query fails rather than returning everything.
+- **RLS on every `ops` table**, forced (`ALTER TABLE … FORCE ROW LEVEL SECURITY`, so it also binds the table owner), with one policy `FOR ALL` whose `USING` and `WITH CHECK` are both `tenant_id = current_setting('app.tenant_id')::uuid`.
+- The SQL tool runs each query in its own transaction as the read-only `eaip_sql_reader` login and first runs `SET LOCAL app.tenant_id = '<tenant from TrustedContext>'` (with the read-only and timeout settings in `docs/architecture/authorization.md`). If the setting is missing, `current_setting` raises and the query fails rather than returning everything.
+- The demo seed writes each tenant's `ops` rows after `SET LOCAL app.tenant_id` for that tenant, so seeding works under the same policy, including on Azure where no role bypasses RLS.
 - **No RLS on `app` tables** in the first release. Application code filters by tenant in SQL, and every tenant-scoped endpoint and tool has a cross-tenant test.
 - Composite foreign keys `(tenant_id, parent_id)` in `app` stop rows from pointing at another tenant's parent.
 

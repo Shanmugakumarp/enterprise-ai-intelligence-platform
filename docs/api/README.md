@@ -109,7 +109,7 @@ Agent runs and resumes are synchronous (ADR-0015) but may outlive the 60 s Node 
 
 - The AI service checkpoints every step, so a run continues to completion or interrupt even if the Node API stopped waiting.
 - **Approval records are reconciled on read.** `getAgentRun` asks the AI service for the run. If it is `waiting_for_approval` and has no approval record, the Node API creates one (`approvals.run_id` is unique, so this happens once).
-- **Decisions are committed before resume.** `decideApproval` stores the decision, then calls resume. If resume fails or times out, the decision stands and the response omits `run`; the next `getAgentRun` sees an approved or rejected approval on a waiting run and calls resume again, which is idempotent by `approval_id`.
+- **Decisions are committed before resume.** `decideApproval` stores the decision, then calls resume. If resume fails or times out, the decision stands and the response omits `run`; the next `getAgentRun`, by any reader, sees an approved or rejected approval on a waiting run and calls resume again as the recorded approver (`docs/architecture/authorization.md`), which is idempotent by `approval_id`.
 - Repeating the same decision by the same approver is treated as a retry and returns the stored outcome, not `approval_already_decided`; a different decision or a different approver still gets `409 approval_already_decided`.
 
 ## Limits
