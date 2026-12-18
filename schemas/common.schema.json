@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shared definitions",
+  "description": "Enumerations shared by the API contracts (docs/api/shared.yaml), the evaluation case schema, and the data model's CHECK constraints. Single source for these values.",
+  "$defs": {
+    "Route": {
+      "description": "The router's classification of a request (BUILD_SPEC.md §10.2 `intent`). `action` is a request that only asks for a side effect, e.g. a follow-up \"roll it back\".",
+      "type": "string",
+      "enum": ["knowledge", "data_query", "investigation", "action", "out_of_scope"]
+    },
+    "RunStatus": {
+      "type": "string",
+      "enum": ["running", "waiting_for_approval", "completed", "rejected", "failed"]
+    },
+    "ToolName": {
+      "description": "Registered tools (docs/architecture/agent.md#catalogue).",
+      "type": "string",
+      "enum": ["retrieve_documents", "sql_query", "propose_action", "simulate_rollback", "create_incident_ticket"]
+    }
+  }
+}

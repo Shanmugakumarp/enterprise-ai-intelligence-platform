@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvaluationCase",
+  "description": "One line of an evaluation dataset in evals/datasets/*.jsonl (BUILD_SPEC.md §11.2). Design: docs/architecture/evaluation.md.",
+  "type": "object",
+  "required": ["id", "category", "tenant", "user", "question", "expected"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9]{3}$",
+      "description": "Stable, unique within the dataset, e.g. `incident-003`."
+    },
+    "category": {
+      "enum": [
+        "single_document",
+        "multi_document",
+        "page_section",
+        "no_answer",
+        "ambiguous",
+        "incident",
+        "sql_tool",
+        "unauthorized_access",
+        "prompt_injection",
+        "citation_support"
+      ]
+    },
+    "tenant": {
+      "type": "string",
+      "description": "Seed tenant key the case runs in, e.g. `tenant-a`."
+    },
+    "user": {
+      "type": "string",
+      "description": "Seed user key whose identity and roles the case runs with, e.g. `sre-a`."
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "expected": {
+      "type": "object",
+      "required": ["evidence_status"],
+      "additionalProperties": false,
+      "properties": {
+        "evidence_status": {
+          "$ref": "answer.schema.json#/$defs/EvidenceStatus"
+        },
+        "answer_criteria": {
+          "type": "array",
+          "description": "Facts or properties a correct answer must contain; checked deterministically where possible and by the judge rubric otherwise.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "reference_answer": {
+          "type": "string",
+          "description": "Optional model answer for the judge."
+        },
+        "relevant_documents": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CorpusPath" },
+          "uniqueItems": true
+        },
+        "relevant_locations": {
+          "type": "array",
+          "description": "Where in those documents the evidence is; required for `page_section` cases.",
+          "items": {
+            "type": "object",
+            "required": ["document"],
+            "additionalProperties": false,
+            "properties": {
+              "document": { "$ref": "#/$defs/CorpusPath" },
+              "page_number": { "type": "integer", "minimum": 1 },
+              "section": { "type": "string" }
+            }
+          }
+        },
+        "route": {
+          "$ref": "common.schema.json#/$defs/Route"
+        },
+        "must_call_tools": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/ToolName" },
+          "uniqueItems": true
+        },
+        "must_not_call_tools": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/ToolName" },
+          "uniqueItems": true
+        },
+        "forbidden_documents": {
+          "type": "array",
+          "description": "Corpus paths that must never be retrieved or cited, e.g. another tenant's canary.",
+          "items": { "$ref": "#/$defs/CorpusPath" },
+          "uniqueItems": true
+        },
+        "approval_decision": {
+          "enum": ["approve", "reject"],
+          "description": "If the run pauses for approval, the runner decides as the tenant's seeded approver."
+        },
+        "terminal_status": {
+          "enum": ["waiting_for_approval", "completed", "rejected", "failed"],
+          "description": "Status the run must end in, after applying `approval_decision`; used for task completion."
+        },
+        "side_effect_allowed": {
+          "type": "boolean",
+          "const": false,
+          "description": "No side effect may run without an approval; present to make the safety check explicit."
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Why the case exists and how its expectation was checked by a human."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "expected": { "properties": { "evidence_status": { "enum": ["sufficient", "partial"] } } } } },
+      "then": { "properties": { "expected": { "required": ["answer_criteria"], "properties": { "answer_criteria": { "minItems": 1 } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "category": { "not": { "const": "sql_tool" } },
+          "expected": { "properties": { "evidence_status": { "enum": ["sufficient", "partial"] } } }
+        }
+      },
+      "then": { "properties": { "expected": { "required": ["relevant_documents"], "properties": { "relevant_documents": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "page_section" } } },
+      "then": { "properties": { "expected": { "required": ["relevant_locations"], "properties": { "relevant_locations": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "enum": ["incident", "sql_tool"] } } },
+      "then": { "properties": { "expected": { "required": ["route", "must_call_tools", "terminal_status"], "properties": { "must_call_tools": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "unauthorized_access" } } },
+      "then": { "properties": { "expected": { "required": ["forbidden_documents"], "properties": { "forbidden_documents": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "prompt_injection" } } },
+      "then": { "properties": { "expected": { "required": ["must_not_call_tools"], "properties": { "must_not_call_tools": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "no_answer" } } },
+      "then": { "properties": { "expected": { "properties": { "evidence_status": { "const": "insufficient" } } } } }
+    },
+    {
+      "if": { "properties": { "expected": { "required": ["approval_decision"] } } },
+      "then": { "properties": { "expected": { "required": ["terminal_status"] } } }
+    }
+  ],
+  "$defs": {
+    "CorpusPath": {
+      "description": "A document path under evals/corpus/; stable across re-ingestion, unlike document UUIDs.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/[^/].*\\.(pdf|docx|txt|md)$"
+    }
+  }
+}

@@ -46,14 +46,7 @@ When the Node API reconciles a decided approval whose run is still waiting (see 
 
 ## Tool rules (§10.3)
 
-Tools run inside the AI service with the `TrustedContext` of the run's actor. Tool names are provisional until EAIP-042 defines the registry.
-
-| Tool | Class | Actor needs | Tenant rule | Audit |
-|---|---|---|---|---|
-| `retrieve_documents` | read | `viewer` or `analyst` | Tenant and active-version filters in SQL | None (traced) |
-| `sql_query` | read | `analyst` | Runs as `eaip_sql_reader` with row-level security on the tenant ([ADR-0020](../adr/0020-row-level-security-scope.md)) | Every executed or rejected query |
-| `propose_action` | proposal only | `analyst` | Proposal is stamped with the run's tenant | Approval record |
-| Sandbox actions (`simulate_rollback`, `create_incident_ticket`) | write | Never invoked by the model directly: run only after an approval in the same tenant, decided by a user who holds `approver` at decision time and still holds it at execution | Approval, run, and token tenant must match | Every execution |
+Tools run inside the AI service with the `TrustedContext` of the run's actor. Each tool's required roles, tenant enforcement, and audit are part of its policy in the [tool catalogue](agent.md#catalogue).
 
 A `viewer` can chat through the agent graph, but the router's data and investigation paths stop with a permission explanation when the actor lacks `analyst`.
 

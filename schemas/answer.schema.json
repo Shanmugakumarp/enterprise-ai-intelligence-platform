@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "The answer contract from BUILD_SPEC.md §9.3. Used by docs/api/shared.yaml, the AI service's structured output, and the evaluators.",
+  "type": "object",
+  "required": ["answer", "evidence_status", "citations", "limitations", "follow_up_questions"],
+  "additionalProperties": false,
+  "properties": {
+    "answer": {
+      "type": "string",
+      "description": "Evidence-backed response text."
+    },
+    "evidence_status": {
+      "$ref": "#/$defs/EvidenceStatus"
+    },
+    "citations": {
+      "type": "array",
+      "description": "Document citations for knowledge answers; query-result citations for answers from the SQL tool.",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/Citation" },
+          { "$ref": "#/$defs/QueryCitation" }
+        ]
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "description": "What the retrieved evidence does not support.",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "follow_up_questions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "evidence_status": { "const": "sufficient" } } },
+      "then": { "properties": { "citations": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "evidence_status": { "const": "partial" } } },
+      "then": { "properties": { "citations": { "minItems": 1 }, "limitations": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "evidence_status": { "const": "insufficient" } } },
+      "then": { "properties": { "citations": { "maxItems": 0 }, "limitations": { "minItems": 1 } } }
+    }
+  ],
+  "$defs": {
+    "EvidenceStatus": {
+      "type": "string",
+      "enum": ["sufficient", "partial", "insufficient"]
+    },
+    "Citation": {
+      "description": "A document citation, always built from a retrieved chunk's stored metadata, never from model text.",
+      "type": "object",
+      "required": ["document_id", "document_name", "chunk_id"],
+      "properties": {
+        "document_id": { "type": "string", "format": "uuid" },
+        "document_name": { "type": "string" },
+        "page_number": { "type": ["integer", "null"], "minimum": 1 },
+        "section": { "type": ["string", "null"] },
+        "chunk_id": { "type": "string", "format": "uuid" }
+      }
+    },
+    "QueryCitation": {
+      "description": "A citation of an audited `sql_query` tool call made in the same run.",
+      "type": "object",
+      "required": ["kind", "audit_id", "row_count"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "query_result" },
+        "audit_id": { "type": "string", "format": "uuid" },
+        "row_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

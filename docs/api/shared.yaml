@@ -163,50 +163,15 @@ components:
           type: [string, 'null']
           description: Pass as `cursor` to get the next page; `null` on the last page.
 
+    # The answer contract's single source is schemas/answer.schema.json (EAIP-006).
     EvidenceStatus:
-      type: string
-      enum: [sufficient, partial, insufficient]
+      $ref: '../../schemas/answer.schema.json#/$defs/EvidenceStatus'
 
     Citation:
-      description: A citation is always built from a retrieved chunk's stored metadata, never from model text.
-      type: object
-      required: [document_id, document_name, chunk_id]
-      properties:
-        document_id:
-          type: string
-          format: uuid
-        document_name:
-          type: string
-        page_number:
-          type: [integer, 'null']
-          minimum: 1
-        section:
-          type: [string, 'null']
-        chunk_id:
-          type: string
-          format: uuid
+      $ref: '../../schemas/answer.schema.json#/$defs/Citation'
 
     Answer:
-      description: The answer contract from BUILD_SPEC.md §9.3.
-      type: object
-      required: [answer, evidence_status, citations, limitations, follow_up_questions]
-      properties:
-        answer:
-          type: string
-        evidence_status:
-          $ref: '#/components/schemas/EvidenceStatus'
-        citations:
-          type: array
-          items:
-            $ref: '#/components/schemas/Citation'
-        limitations:
-          type: array
-          items:
-            type: string
-        follow_up_questions:
-          type: array
-          items:
-            type: string
+      $ref: '../../schemas/answer.schema.json'
 
     RetrievalStrategy:
       type: string
@@ -293,13 +258,12 @@ components:
           type: [string, 'null']
           description: The delimited context string, present when `include_context` was true.
 
+    # Single source: schemas/common.schema.json.
     Route:
-      type: string
-      enum: [knowledge, data_query, investigation, out_of_scope]
+      $ref: '../../schemas/common.schema.json#/$defs/Route'
 
     RunStatus:
-      type: string
-      enum: [running, waiting_for_approval, completed, rejected, failed]
+      $ref: '../../schemas/common.schema.json#/$defs/RunStatus'
 
     RunStep:
       type: object
@@ -310,10 +274,12 @@ components:
           minimum: 0
         node:
           type: string
-          description: Graph node name, e.g. `router`, `retrieve`, `sql_query`.
+          description: Graph node name (docs/architecture/agent.md), e.g. `router`, `rag`, `data_query`.
         tool:
-          type: [string, 'null']
-          description: Allowlisted tool name when the step called a tool.
+          oneOf:
+            - $ref: '../../schemas/common.schema.json#/$defs/ToolName'
+            - type: 'null'
+          description: Registered tool name when the step called a tool.
         input_summary:
           type: [object, 'null']
           description: Bounded, redacted tool input. Omitted when the caller's role may not see it.
