@@ -1,0 +1,46 @@
+name: Implementation issue
+description: One bounded task that becomes one pull request.
+title: "EAIP-NNN: "
+body:
+  - type: input
+    id: backlog-id
+    attributes:
+      label: Backlog ID
+      description: EAIP ID from ISSUE_BACKLOG.md; add a row there for new work.
+      placeholder: EAIP-082
+    validations:
+      required: true
+  - type: input
+    id: plan
+    attributes:
+      label: Target week, priority, estimate
+      placeholder: "Week 5 · P0 · 2h"
+    validations:
+      required: true
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      description: Issue numbers that must be merged first, or "—".
+      placeholder: "#12, #15"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What to build, and what stays out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable, testable outcomes. The BUILD_SPEC.md §16 definition of done applies on top.
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: Recorded cost
+      description: Spec requirements this issue cuts or defers, if any.
