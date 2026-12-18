@@ -88,7 +88,7 @@ All stories assume a signed-in user whose tenant and role come from the backend,
 - Every question triggers retrieval over the user's tenant's documents.
 - The answer shows an evidence status and citations with document title and page/section where available.
 - Every citation refers to a chunk retrieved for that question; document names and pages come from stored metadata, not model text.
-- The answer arrives as one response (no streaming, per EAIP-003).
+- The answer arrives as one response (no streaming, ADR-0015).
 
 **Issues:** EAIP-029, EAIP-030, EAIP-031, EAIP-041 · **Status:** Planned
 

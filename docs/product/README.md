@@ -10,7 +10,7 @@ Requirements derived from `BUILD_SPEC.md` §1–§3 and §16, adjusted for the c
 
 ## Personas (§1.4)
 
-| Persona | Typical use | Likely role (final names in EAIP-005) |
+| Persona | Typical use | Roles ([ADR-0005](../adr/0005-role-model.md)) |
 |---|---|---|
 | Engineering developer | Uploads design docs, asks questions, tunes retrieval, runs evaluations | analyst |
 | Site reliability / operations engineer | Investigates incidents, queries operational data, approves actions | analyst, approver |
@@ -45,6 +45,5 @@ Features the spec wants but this plan cuts are listed with their cost in `ISSUE_
 | Question | Why it matters | Resolved in |
 |---|---|---|
 | What is a "knowledge collection" (§3.2)? §7 has no collection entity. | The Playground and retrieval filters need a selectable scope. Proposed: a named document set within a tenant, stored as document metadata. | EAIP-005 |
-| Role names and which persona gets which role | Stories gate upload, approval, and admin views by role. | EAIP-005 |
 
-Decided already: chat returns one response, no streaming (recorded for the EAIP-003 ADR).
+Decided: role names ([ADR-0005](../adr/0005-role-model.md)); chat returns one response with no streaming ([ADR-0015](../adr/0015-chat-request-response.md)).
