@@ -338,7 +338,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Node output matches the answer contract; no retrieval/LLM logic duplicated from services.
 
 ### EAIP-039 — Postgres checkpointer and conversation persistence
-**Scope:** LangGraph Postgres checkpointer set up per installed package docs; `thread_id` ↔ conversation; `POST /internal/v1/agents/run`; messages persisted; conversation tenant/owner verified before loading a thread.
+**Scope:** LangGraph Postgres checkpointer set up per installed package docs; a one-shot `.setup()` command in the AI service image, added to the Compose `migrate` step after dbmate and to the deployment runbook (ADR-0009, ADR-0013); `thread_id` ↔ conversation; `POST /internal/v1/agents/run`; messages persisted; conversation tenant/owner verified before loading a thread.
 **Acceptance:** Integration test: restart service mid-conversation → history continues; foreign `thread_id` → 404.
 
 ### EAIP-040 — Conversation and feedback APIs in Node

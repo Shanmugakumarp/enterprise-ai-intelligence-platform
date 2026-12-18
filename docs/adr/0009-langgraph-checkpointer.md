@@ -14,7 +14,7 @@ The package README (`langgraph-checkpoint-postgres` 3.3.0, checked 2026-12-18) s
 
 - Use **`langgraph-checkpoint-postgres`** with `AsyncPostgresSaver` in the FastAPI service, on a psycopg 3 pool configured as the README requires.
 - The checkpoint tables live in the application database (ADR-0007) and are owned by the package.
-- `.setup()` runs as a one-shot command in the migration step, right after dbmate (ADR-0013), never at service startup.
+- `.setup()` runs as a one-shot command from the AI service image in the migration step, right after dbmate (ADR-0013), never at service startup. EAIP-039 builds the command and adds it to that step.
 - A `thread_id` identifies a run's state but is not authorization: the service checks that the conversation belongs to the caller's tenant and user before loading a thread.
 
 ## Consequences

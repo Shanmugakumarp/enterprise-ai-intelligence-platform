@@ -28,3 +28,4 @@ Each user belongs to exactly one tenant and holds one or more of these roles, al
 - Guards check a role and the tenant on each request; the matrix in EAIP-005 lists which role each endpoint and tool requires.
 - Users and roles are seeded; there is no role-management screen in the first release (cut from EAIP-065).
 - Approval rights can be granted without upload rights and vice versa, which the primary scenario relies on (an SRE without approval rights, a separate approver).
+- This replaces the single `users.role` column in `BUILD_SPEC.md` §7 with a set of roles per user; the storage shape is designed in EAIP-005.

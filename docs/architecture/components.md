@@ -1,6 +1,6 @@
 # Components
 
-The inside of the two backend containers. Folders follow `BUILD_SPEC.md` §6, plus Node modules for the endpoints EAIP-004 adds (`agents`, `retrieval`, `evaluations`, `admin`) and a `storage` adapter. §6's `data-sources` module is not needed: the only data source is the seeded demo schema, reached through the Python SQL tool. Each component lists the issues that build it.
+The inside of the two backend containers. Folders follow `BUILD_SPEC.md` §6 with the Node module changes in [ADR-0018](../adr/0018-node-backend-modules.md). Each component lists the issues that build it.
 
 ## Node.js API
 
@@ -18,7 +18,7 @@ flowchart LR
         retrieval["retrieval<br/>Playground search<br/>EAIP-036"]
         evaluations["evaluations<br/>Run summaries<br/>EAIP-063"]
         admin["admin<br/>Audit history, pending approvals<br/>EAIP-065"]
-        audit["audit<br/>Decision audit records"]
+        audit["audit<br/>Approval-decision audit records<br/>EAIP-048, EAIP-065"]
         gateway["ai-gateway<br/>Signed internal calls to Python<br/>EAIP-014"]
         storage["storage<br/>Blob adapter<br/>EAIP-017"]
     end

@@ -1,6 +1,6 @@
 # Architecture decision records
 
-One file per decision, numbered in order. A decision changes only through a new ADR that supersedes the old one; the old one stays, with its status set to `Superseded by ADR-NNNN`.
+One file per decision, numbered in order. A decision changes only through a new ADR that supersedes the old one; the old one stays, with its status set to `Superseded by ADR-NNNN`. The one exception is ADR-0017, a register of release limitations that is updated in place as limitations are added or lifted.
 
 Format: title, status, date, the `BUILD_SPEC.md` §19 row or backlog item it settles, then **Context**, **Decision**, **Consequences**.
 
@@ -22,4 +22,5 @@ Format: title, status, date, the `BUILD_SPEC.md` §19 row or backlog item it set
 | [0014](0014-ingestion-job-queue.md) | Ingestion queue in PostgreSQL with `FOR UPDATE SKIP LOCKED` | Accepted | Ingestion job mechanism |
 | [0015](0015-chat-request-response.md) | Chat returns one response; no streaming | Accepted | Chat streaming |
 | [0016](0016-reranker.md) | Reranker interface with a fake; open-source cross-encoder candidate | Accepted | Reranker provider |
-| [0017](0017-release-limitations.md) | First-release limitations and the claims they rule out | Accepted | Limitations |
+| [0017](0017-release-limitations.md) | First-release limitations and the claims they rule out | Accepted (living register) | Limitations |
+| [0018](0018-node-backend-modules.md) | Node backend modules beyond and instead of §6's list | Accepted | Node module layout |

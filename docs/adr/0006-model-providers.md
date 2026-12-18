@@ -22,3 +22,4 @@ The spec suggests an existing Azure OpenAI or Azure AI deployment. None is avail
 - Answers, routing, and investigations are canned; retrieval rankings on fake embeddings carry no meaning; LLM-judged metrics cannot run. Recorded in ADR-0017.
 - Swapping providers touches configuration and one adapter, not the features.
 - A dimension change needs a re-embed; the demo corpus is small, so this takes minutes.
+- EAIP-081 records the chosen real models in a new ADR that supersedes the provider parts of this one and of ADR-0016.
