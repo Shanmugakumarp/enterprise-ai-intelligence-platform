@@ -43,6 +43,9 @@ paths:
     get:
       tags: [health]
       operationId: getHealth
+      x-authorization:
+        roles: []
+        scope: public
       summary: Aggregated health of the API, AI service, and database
       security: []
       responses:
@@ -57,6 +60,9 @@ paths:
     get:
       tags: [dev-auth]
       operationId: listDevUsers
+      x-authorization:
+        roles: []
+        scope: public
       summary: List seeded users the development issuer can sign in as
       security: []
       responses:
@@ -75,6 +81,9 @@ paths:
     post:
       tags: [dev-auth]
       operationId: issueDevToken
+      x-authorization:
+        roles: []
+        scope: public
       summary: Issue a development access token for a seeded user
       security: []
       requestBody:
@@ -116,6 +125,9 @@ paths:
     get:
       tags: [dev-auth]
       operationId: getDevJwks
+      x-authorization:
+        roles: []
+        scope: public
       summary: Public keys of the development issuer
       security: []
       responses:
@@ -138,6 +150,9 @@ paths:
     post:
       tags: [documents]
       operationId: uploadDocument
+      x-authorization:
+        roles: [analyst]
+        scope: tenant
       summary: Upload a document and queue it for ingestion
       parameters:
         - $ref: './shared.yaml#/components/parameters/IdempotencyKeyRequired'
@@ -187,6 +202,9 @@ paths:
     get:
       tags: [documents]
       operationId: listDocuments
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: tenant
       summary: List the tenant's documents
       parameters:
         - $ref: './shared.yaml#/components/parameters/Limit'
@@ -228,6 +246,9 @@ paths:
     get:
       tags: [documents]
       operationId: getDocument
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: tenant
       summary: Get a document with its current version and ingestion status
       responses:
         '200':
@@ -249,6 +270,9 @@ paths:
     post:
       tags: [documents]
       operationId: reindexDocument
+      x-authorization:
+        roles: [analyst]
+        scope: tenant
       summary: Create a new version from the stored original and queue it for ingestion
       parameters:
         - $ref: './shared.yaml#/components/parameters/IdempotencyKeyRequired'
@@ -274,6 +298,9 @@ paths:
     get:
       tags: [documents]
       operationId: listCollections
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: tenant
       summary: List the tenant's document collections
       parameters:
         - $ref: './shared.yaml#/components/parameters/Limit'
@@ -304,6 +331,9 @@ paths:
     post:
       tags: [chat]
       operationId: sendChatMessage
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: owner
       summary: Ask a question; starts a conversation when none is given
       parameters:
         - $ref: './shared.yaml#/components/parameters/IdempotencyKeyOptional'
@@ -364,6 +394,9 @@ paths:
     get:
       tags: [chat]
       operationId: listConversations
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: owner
       summary: List the caller's conversations, newest first
       parameters:
         - $ref: './shared.yaml#/components/parameters/Limit'
@@ -394,6 +427,9 @@ paths:
     get:
       tags: [chat]
       operationId: getConversation
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: owner
       summary: Get a conversation with its full message history
       parameters:
         - $ref: '#/components/parameters/ConversationId'
@@ -415,6 +451,9 @@ paths:
     post:
       tags: [chat]
       operationId: rateMessage
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: owner
       summary: Rate an assistant message; replaces the caller's previous rating
       parameters:
         - $ref: '#/components/parameters/MessageId'
@@ -446,6 +485,9 @@ paths:
     post:
       tags: [retrieval]
       operationId: searchRetrieval
+      x-authorization:
+        roles: [analyst]
+        scope: tenant
       summary: Run one retrieval strategy over the tenant's documents (Playground)
       requestBody:
         required: true
@@ -477,6 +519,9 @@ paths:
     post:
       tags: [agents]
       operationId: startAgentRun
+      x-authorization:
+        roles: [analyst]
+        scope: owner
       summary: Run the agent workflow until it completes or pauses for approval
       parameters:
         - $ref: './shared.yaml#/components/parameters/IdempotencyKeyOptional'
@@ -530,6 +575,9 @@ paths:
     get:
       tags: [agents]
       operationId: getAgentRun
+      x-authorization:
+        roles: [viewer, analyst, approver]
+        scope: tenant
       summary: Get a run with its steps and current status
       description: >-
         Reads the run from the AI service and reconciles it with the
@@ -560,6 +608,9 @@ paths:
     get:
       tags: [approvals]
       operationId: listApprovals
+      x-authorization:
+        roles: [approver, admin]
+        scope: tenant
       summary: List approvals in the tenant
       parameters:
         - name: status
@@ -596,6 +647,9 @@ paths:
     get:
       tags: [approvals]
       operationId: getApproval
+      x-authorization:
+        roles: [approver, admin]
+        scope: tenant
       summary: Get one approval with the exact proposed action
       responses:
         '200':
@@ -617,6 +671,9 @@ paths:
     post:
       tags: [approvals]
       operationId: decideApproval
+      x-authorization:
+        roles: [approver]
+        scope: tenant
       summary: Approve or reject a proposal; approving resumes the run
       parameters:
         - $ref: './shared.yaml#/components/parameters/IdempotencyKeyRequired'
@@ -677,6 +734,9 @@ paths:
     get:
       tags: [evaluations]
       operationId: listEvaluationRuns
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: tenant
       summary: List evaluation runs, newest first
       parameters:
         - $ref: './shared.yaml#/components/parameters/Limit'
@@ -705,6 +765,9 @@ paths:
     post:
       tags: [evaluations]
       operationId: startEvaluationRun
+      x-authorization:
+        roles: [analyst]
+        scope: tenant
       summary: Start an evaluation run for a dataset and configuration
       parameters:
         - $ref: './shared.yaml#/components/parameters/IdempotencyKeyOptional'
@@ -742,6 +805,9 @@ paths:
     get:
       tags: [evaluations]
       operationId: getEvaluationRun
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: tenant
       summary: Get one evaluation run with metrics by category and per-case results
       parameters:
         - $ref: '#/components/parameters/EvaluationRunId'
@@ -763,6 +829,9 @@ paths:
     get:
       tags: [admin]
       operationId: listAuditRecords
+      x-authorization:
+        roles: [admin]
+        scope: tenant
       summary: Audit history of approvals and tool actions in the tenant
       parameters:
         - name: action

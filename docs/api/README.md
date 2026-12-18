@@ -13,7 +13,7 @@ Lint (also the acceptance check for contract changes):
 npx -y @stoplight/spectral-cli@6.17.1 lint docs/api/openapi-public.yaml docs/api/openapi-internal.yaml --fail-severity=warn
 ```
 
-The ruleset is [`/.spectral.yaml`](../../.spectral.yaml): Spectral's OpenAPI rules plus two project rules that fail on tenant, actor, or role fields in request bodies or non-path parameters.
+The ruleset is [`/.spectral.yaml`](../../.spectral.yaml): Spectral's OpenAPI rules plus project rules that fail on tenant, actor, or role fields in request bodies or non-path parameters, and on any operation without a valid `x-authorization` ([authorization.md](../architecture/authorization.md#endpoint-rules)).
 
 ## How each §8.3 rule is met
 
