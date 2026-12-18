@@ -14,10 +14,8 @@ A portfolio application for engineering and operations teams: ingest technical d
 
 Planned stack: Angular, Node.js, Python + FastAPI, LangChain, LangGraph, LangSmith, PostgreSQL + pgvector, Azure Blob Storage, Docker Compose, Azure. Planned layout: `BUILD_SPEC.md` §6.
 
-Known limitations of the planned release (no production login, fake models until real model access, 30-case evaluation set, manual Azure deployment) are listed in `ISSUE_BACKLOG.md` under "Cuts and what they cost".
+Known limitations of the planned release: `ISSUE_BACKLOG.md`, "Cuts and what they cost".
 
 ## Contributing
 
-1. Clone, then run `pre-commit install` to enable the gitleaks secret scan.
-2. Pick the next open issue in the [milestones](https://github.com/Shanmugakumarp/enterprise-ai-intelligence-platform/milestones); one issue per branch (`eaip-NNN-<slug>`) and per pull request.
-3. Fill in the pull request template; `main` accepts changes only through reviewed pull requests.
+Run `pre-commit install` once per clone to enable the gitleaks secret scan. The issue workflow, branch naming, and pull request rules are in [`AGENTS.md`](AGENTS.md); issues are grouped by [milestone](https://github.com/Shanmugakumarp/enterprise-ai-intelligence-platform/milestones).
