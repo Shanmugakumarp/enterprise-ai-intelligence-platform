@@ -24,7 +24,7 @@ All stories assume a signed-in user whose tenant and role come from the backend,
 **Issues:** EAIP-019, EAIP-020, EAIP-024 · **Status:** Planned
 
 ### KM-03 Avoid duplicate uploads
-**As a** technical support engineer, **I want** re-uploading an identical file to reuse the existing document **so that** search results are not duplicated.
+**As an** engineering developer, **I want** re-uploading an identical file to reuse the existing document **so that** search results are not duplicated.
 - Same content in the same tenant returns the existing document and starts no new ingestion.
 - Same content in a different tenant creates an independent document.
 
@@ -148,10 +148,11 @@ All stories assume a signed-in user whose tenant and role come from the backend,
 
 ### DA-01 Ask a data question in plain language
 **As an** SRE, **I want** to ask about services, incidents, and deployments in plain language **so that** I get answers without writing SQL.
-- The answer contains a result table, a plain-language explanation, and the generated SQL shown read-only.
+- The answer explains the result in plain language.
+- In Agent Studio, the SQL tool step shows the generated query and the returned rows (AS-02).
 - Queries run against the seeded demo schema.
 
-**Issues:** EAIP-043, EAIP-046, EAIP-050 · **Status:** Reduced: no dedicated Data Analyst screen (EAIP-052 cut); questions go through chat or Agent Studio.
+**Issues:** EAIP-043, EAIP-046, EAIP-050 · **Status:** Reduced: no dedicated Data Analyst screen with a result table (EAIP-052 cut); in chat only the explanation is shown.
 
 ### DA-02 Run only safe queries
 **As a** platform administrator, **I want** generated SQL limited to safe reads **so that** the agent cannot change or leak data.
@@ -212,7 +213,7 @@ All stories assume a signed-in user whose tenant and role come from the backend,
 - The Studio lists runs, shows metrics by category, compares two runs, and drills into failing cases.
 - Limitations are shown next to every metric.
 
-**Issues:** EAIP-062, EAIP-063 · **Status:** Reduced: real-model results are blocked until EAIP-081.
+**Issues:** EAIP-062, EAIP-063 · **Status:** Blocked: the Studio works, but real-model results wait on EAIP-081.
 
 ### EV-04 Trace runs in LangSmith
 **As an** engineering developer, **I want** traces and evaluation runs in LangSmith when it is configured **so that** I can inspect model and tool steps.
@@ -273,4 +274,4 @@ All stories assume a signed-in user whose tenant and role come from the backend,
 ### PL-04 Understand and demo the system
 **As a** reviewer of this portfolio, **I want** a README, architecture documents, runbooks, and a recorded demo **so that** I can understand the system quickly.
 
-**Issues:** EAIP-078, EAIP-079 · **Status:** Planned (the demo issue is blocked until real evaluation results exist)
+**Issues:** EAIP-078, EAIP-079 · **Status:** Blocked: the recorded demo (EAIP-079) waits on real evaluation results (EAIP-081 via EAIP-062).

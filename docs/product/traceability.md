@@ -1,6 +1,6 @@
 # Traceability
 
-Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio acceptance checklist, mapped to the [user stories](user-stories.md) that cover it. Feature numbers follow bullet order within each §3 subsection.
+Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio acceptance checklist, mapped to the [user stories](user-stories.md) that cover it. Feature numbers follow bullet order within each §3 subsection. Whether a story is Planned, Reduced, Blocked, or Deferred is stated once, in the story.
 
 ## §3 MVP features → stories
 
@@ -28,7 +28,7 @@ Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio ac
 | 3.2.5 | Compare vector-only search with hybrid search | PG-02 |
 | 3.2.6 | Compare before/after reranking | PG-03 |
 | 3.2.7 | Display the final context passed to the LLM | PG-04 |
-| 3.2.8 | Save test cases into an evaluation dataset | PG-05 (deferred) |
+| 3.2.8 | Save test cases into an evaluation dataset | PG-05 |
 
 ### 3.3 Enterprise AI Chat
 
@@ -65,7 +65,7 @@ Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio ac
 | 3.5.5 | Parameterized values wherever possible | DA-02 |
 | 3.5.6 | Structured result plus natural-language explanation | DA-01 |
 | 3.5.7 | Audit record of query and execution metadata | DA-03 |
-| 3.5.8 | Optional read-only MongoDB adapter | DA-04 (deferred) |
+| 3.5.8 | Optional read-only MongoDB adapter | DA-04 |
 | 3.5.9 | Never: unrestricted credentials, writes, DDL, stored procedures, multi-statement | DA-02 |
 
 ### 3.6 Incident Investigation Copilot
@@ -90,17 +90,17 @@ Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio ac
 | 3.7.5 | Evaluate citations and agent tool selection | EV-02 |
 | 3.7.6 | Record results and compare experiments | EV-03 |
 | 3.7.7 | Send traces and evaluation runs to LangSmith where configured | EV-04 |
-| 3.7.8 | Minimum dataset: 50 curated cases across categories | EV-01 (reduced to 30) |
+| 3.7.8 | Minimum dataset: 50 curated cases across categories | EV-01 |
 
 ### 3.8 Observability and Administration
 
 | # | Feature | Stories |
 |---|---|---|
-| 3.8.1 | Application health and dependency status | AD-04 (reduced) |
-| 3.8.2 | Conversation and ingestion status views | AD-05 (deferred); users still see their own in KM-02, CH-03 |
+| 3.8.1 | Application health and dependency status | AD-04 |
+| 3.8.2 | Conversation and ingestion status views | AD-05, KM-02, CH-03 |
 | 3.8.3 | Pending approvals | AD-01 |
-| 3.8.4 | Request latency/error/token metadata | AD-05 (deferred) |
-| 3.8.5 | Trace links or identifiers for LangSmith runs | AD-05 (deferred), EV-04 |
+| 3.8.4 | Request latency/error/token metadata | AD-05 |
+| 3.8.5 | Trace links or identifiers for LangSmith runs | AD-05, EV-04 |
 | 3.8.6 | User roles and tenant-scoped access | AD-03 |
 | 3.8.7 | Audit history for approvals and tool actions | AD-02, DA-03 |
 | 3.8.8 | Never expose secrets, private prompts, or raw document content in admin views | AD-02 |
@@ -111,8 +111,8 @@ Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio ac
 |---|---|---|---|
 | C1 | Angular, Node.js, and Python services run locally | PL-01 | Met |
 | C2 | Documents can be uploaded, parsed, chunked, and indexed | KM-01, KM-02, KM-05 | Met |
-| C3 | Embeddings are stored and searchable with pgvector | PG-01, CH-01 | Met (fake embeddings until EAIP-081) |
-| C4 | Semantic and hybrid retrieval can be compared | PG-02 | Met |
+| C3 | Embeddings are stored and searchable with pgvector | PG-01, CH-01 | Met mechanically; search quality is meaningless on fake embeddings until EAIP-081 |
+| C4 | Semantic and hybrid retrieval can be compared | PG-02 | Met mechanically; a meaningful comparison needs real embeddings (EAIP-081) |
 | C5 | Answers include validated citations or state that evidence is insufficient | CH-01, CH-02 | Met |
 | C6 | LangGraph routes between knowledge, data, and investigation workflows | AS-01 | Met |
 | C7 | Conversations/checkpoints persist and interrupted workflows can resume | CH-03, AS-03 | Met |
@@ -123,4 +123,4 @@ Every MVP feature in `BUILD_SPEC.md` §3 and every item of the §16 portfolio ac
 | C12 | Evaluation results report actual metrics and limitations | EV-03 | **Blocked until EAIP-081** |
 | C13 | Security tests cover tenant isolation, prompt injection, SQL abuse, approval tampering | PL-02 | Met |
 | C14 | Application is deployed to Azure | PL-03 | Partial: manual, development login, fake models |
-| C15 | README, architecture documentation, runbooks, and demo are complete | PL-04 | Met once EAIP-079 is unblocked |
+| C15 | README, architecture documentation, runbooks, and demo are complete | PL-04 | **Blocked until EAIP-081** (demo EAIP-079 waits on EAIP-062) |
