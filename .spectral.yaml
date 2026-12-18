@@ -1,0 +1,31 @@
+# Lint rules for the API contracts. shared.yaml is linted through the $refs of the two entry documents. Run:
+#   npx -y @stoplight/spectral-cli@6.17.1 lint docs/api/openapi-public.yaml docs/api/openapi-internal.yaml --fail-severity=warn
+extends:
+  - spectral:oas
+rules:
+  # Every operation has a one-line `summary`; longer `description`s are added only where behavior needs explaining.
+  operation-description: off
+  # Tenant, actor, and roles come only from validated tokens (BUILD_SPEC.md §8.3).
+  # $refs are resolved before these rules run, so nested and shared schemas are covered.
+  # One case-insensitive pattern for both rules; `[_-]?` covers snake_case, kebab-case headers, and camelCase.
+  no-identity-in-request-body:
+    description: Request bodies must not carry tenant, actor, or role fields.
+    message: "'{{property}}' in a request body: identity comes from the token."
+    severity: error
+    given: "$.paths[*][*].requestBody..properties"
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        notMatch: &identity-names "/^(x-)?(tenant|tenant[_-]?id|actor|actor[_-]?id|user[_-]?id|owner[_-]?id|role|roles|decided[_-]?by|requested[_-]?by)$/i"
+  no-identity-in-parameters:
+    description: Query, header, and cookie parameters must not carry tenant, actor, or role values.
+    message: "Parameter '{{value}}': identity comes from the token."
+    severity: error
+    given:
+      - "$.paths[*][*].parameters[?(@.in != 'path')].name"
+      - "$.paths[*].parameters[?(@.in != 'path')].name"
+    then:
+      function: pattern
+      functionOptions:
+        notMatch: *identity-names

@@ -1,0 +1,1181 @@
+openapi: 3.1.0
+info:
+  title: Enterprise AI Intelligence Platform — public API
+  version: 0.1.0
+  description: >-
+    Application-facing API served by the Node.js backend to the Angular app.
+    Conventions (errors, pagination, idempotency, limits, correlation IDs) are
+    in docs/api/README.md; authentication is in docs/api/authentication.md.
+    Tenant and actor always come from the validated token, never from the request.
+  contact:
+    name: Enterprise AI Intelligence Platform
+    url: https://github.com/Shanmugakumarp/enterprise-ai-intelligence-platform
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: health
+    description: Liveness of the platform.
+  - name: dev-auth
+    description: Development issuer (ADR-0004). Exists only when AUTH_MODE=dev.
+  - name: documents
+    description: Knowledge Management.
+  - name: chat
+    description: Enterprise AI Chat and conversations.
+  - name: retrieval
+    description: RAG Playground.
+  - name: agents
+    description: Agent Studio and Incident Copilot runs.
+  - name: approvals
+    description: Human approval of proposed actions.
+  - name: evaluations
+    description: Evaluation Studio.
+  - name: admin
+    description: Administration views.
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Aggregated health of the API, AI service, and database
+      security: []
+      responses:
+        '200':
+          description: Health report; `status` is `ok` only when every component is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /api/v1/dev-auth/users:
+    get:
+      tags: [dev-auth]
+      operationId: listDevUsers
+      summary: List seeded users the development issuer can sign in as
+      security: []
+      responses:
+        '200':
+          description: Seeded users.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DevUser'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/dev-auth/token:
+    post:
+      tags: [dev-auth]
+      operationId: issueDevToken
+      summary: Issue a development access token for a seeded user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject]
+              properties:
+                subject:
+                  type: string
+                  maxLength: 200
+                  description: The `subject` of a seeded user from listDevUsers.
+      responses:
+        '200':
+          description: Signed access token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_in]
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                    const: Bearer
+                  expires_in:
+                    type: integer
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/dev-auth/jwks.json:
+    get:
+      tags: [dev-auth]
+      operationId: getDevJwks
+      summary: Public keys of the development issuer
+      security: []
+      responses:
+        '200':
+          description: JSON Web Key Set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items:
+                      type: object
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/documents:
+    post:
+      tags: [documents]
+      operationId: uploadDocument
+      summary: Upload a document and queue it for ingestion
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: PDF, DOCX, TXT, or Markdown; size limit from configuration.
+                collection:
+                  type: string
+                  maxLength: 100
+                  description: Named document set (EAIP-005); defaults to `default`.
+      responses:
+        '201':
+          description: New document created; ingestion queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '200':
+          description: Identical content already exists in this tenant; the existing document is returned and no ingestion starts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: './shared.yaml#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      summary: List the tenant's documents
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/IngestionStatus'
+        - name: collection
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: A page of documents, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Document'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+
+  /api/v1/documents/{documentId}:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [documents]
+      operationId: getDocument
+      summary: Get a document with its current version and ingestion status
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/documents/{documentId}/reindex:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [documents]
+      operationId: reindexDocument
+      summary: Create a new version from the stored original and queue it for ingestion
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/IdempotencyKeyRequired'
+      responses:
+        '202':
+          description: New version queued; the previous version stays searchable until the new one is indexed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+
+  /api/v1/collections:
+    get:
+      tags: [documents]
+      operationId: listCollections
+      summary: List the tenant's document collections
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of collections, sorted by name.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Collection'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+
+  /api/v1/chat:
+    post:
+      tags: [chat]
+      operationId: sendChatMessage
+      summary: Ask a question; starts a conversation when none is given
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/IdempotencyKeyOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                conversation_id:
+                  type: string
+                  format: uuid
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+      responses:
+        '200':
+          description: The complete, citation-validated answer (ADR-0015).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversation_id, message_id, answer]
+                properties:
+                  conversation_id:
+                    type: string
+                    format: uuid
+                  message_id:
+                    type: string
+                    format: uuid
+                  answer:
+                    $ref: './shared.yaml#/components/schemas/Answer'
+                  trace_id:
+                    type: [string, 'null']
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /api/v1/conversations:
+    get:
+      tags: [chat]
+      operationId: listConversations
+      summary: List the caller's conversations, newest first
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of conversations, most recently updated first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ConversationSummary'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+
+  /api/v1/conversations/{conversationId}:
+    get:
+      tags: [chat]
+      operationId: getConversation
+      summary: Get a conversation with its full message history
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/messages/{messageId}/feedback:
+    post:
+      tags: [chat]
+      operationId: rateMessage
+      summary: Rate an assistant message; replaces the caller's previous rating
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackInput'
+      responses:
+        '200':
+          description: The stored feedback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+
+  /api/v1/retrieval/search:
+    post:
+      tags: [retrieval]
+      operationId: searchRetrieval
+      summary: Run one retrieval strategy over the tenant's documents (Playground)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './shared.yaml#/components/schemas/RetrievalSearchRequest'
+      responses:
+        '200':
+          description: Ranked chunks with per-stage ranks.
+          content:
+            application/json:
+              schema:
+                $ref: './shared.yaml#/components/schemas/RetrievalSearchResponse'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /api/v1/agents/runs:
+    post:
+      tags: [agents]
+      operationId: startAgentRun
+      summary: Run the agent workflow until it completes or pauses for approval
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/IdempotencyKeyOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                conversation_id:
+                  type: string
+                  format: uuid
+                  description: Continue in an existing conversation (shares its checkpoint thread).
+      responses:
+        '200':
+          description: >-
+            The run, `completed`, `failed`, or `waiting_for_approval` (with
+            `approval_id` set). If the AI service does not answer within the
+            timeout, the run may still finish or interrupt; getAgentRun
+            reconciles it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAgentRun'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /api/v1/agents/runs/{runId}:
+    get:
+      tags: [agents]
+      operationId: getAgentRun
+      summary: Get a run with its steps and current status
+      description: >-
+        Reads the run from the AI service and reconciles it with the
+        approval records: a run waiting for approval without an approval
+        record gets one, and an approved or rejected approval whose run is
+        still waiting is resumed again (resume is idempotent by approval).
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicAgentRun'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /api/v1/approvals:
+    get:
+      tags: [approvals]
+      operationId: listApprovals
+      summary: List approvals in the tenant
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApprovalStatus'
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of approvals, oldest pending first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Approval'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+
+  /api/v1/approvals/{approvalId}:
+    parameters:
+      - $ref: '#/components/parameters/ApprovalId'
+    get:
+      tags: [approvals]
+      operationId: getApproval
+      summary: Get one approval with the exact proposed action
+      responses:
+        '200':
+          description: The approval.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/approvals/{approvalId}/decision:
+    parameters:
+      - $ref: '#/components/parameters/ApprovalId'
+    post:
+      tags: [approvals]
+      operationId: decideApproval
+      summary: Approve or reject a proposal; approving resumes the run
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, payload_hash]
+              properties:
+                decision:
+                  type: string
+                  enum: [approve, reject]
+                payload_hash:
+                  $ref: './shared.yaml#/components/schemas/Sha256Hex'
+                comment:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '200':
+          description: >-
+            The decision is committed before the run is resumed. `run` holds
+            the resumed run; it is absent if the AI service failed or timed
+            out, in which case getAgentRun resumes it later. Repeating the
+            same decision by the same approver returns this response again
+            instead of `approval_already_decided`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approval]
+                properties:
+                  approval:
+                    $ref: '#/components/schemas/Approval'
+                  run:
+                    $ref: '#/components/schemas/PublicAgentRun'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /api/v1/evaluations:
+    get:
+      tags: [evaluations]
+      operationId: listEvaluationRuns
+      summary: List evaluation runs, newest first
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of evaluation run summaries, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/EvaluationRunSummary'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+    post:
+      tags: [evaluations]
+      operationId: startEvaluationRun
+      summary: Start an evaluation run for a dataset and configuration
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/IdempotencyKeyOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './shared.yaml#/components/schemas/EvaluationRunRequest'
+      responses:
+        '202':
+          description: Run queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunSummary'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /api/v1/evaluations/{evaluationRunId}:
+    get:
+      tags: [evaluations]
+      operationId: getEvaluationRun
+      summary: Get one evaluation run with metrics by category and per-case results
+      parameters:
+        - $ref: '#/components/parameters/EvaluationRunId'
+      responses:
+        '200':
+          description: The evaluation run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunDetail'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /api/v1/admin/audit:
+    get:
+      tags: [admin]
+      operationId: listAuditRecords
+      summary: Audit history of approvals and tool actions in the tenant
+      parameters:
+        - name: action
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of audit records, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AuditRecord'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OIDC access token (development issuer until EAIP-080); see docs/api/authentication.md.
+
+  parameters:
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ApprovalId:
+      name: approvalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EvaluationRunId:
+      name: evaluationRunId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Health:
+      type: object
+      required: [status, components]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, down]
+        components:
+          type: object
+          required: [api, ai_service, database]
+          properties:
+            api:
+              $ref: '#/components/schemas/ComponentStatus'
+            ai_service:
+              $ref: '#/components/schemas/ComponentStatus'
+            database:
+              $ref: '#/components/schemas/ComponentStatus'
+
+    ComponentStatus:
+      type: string
+      enum: [up, down]
+
+    DevUser:
+      type: object
+      required: [subject, display_name, tenant_name, roles]
+      properties:
+        subject:
+          type: string
+        display_name:
+          type: string
+        tenant_name:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+
+    Role:
+      type: string
+      enum: [viewer, analyst, approver, admin]
+
+    IngestionStatus:
+      type: string
+      enum: [queued, processing, indexed, failed]
+
+    Document:
+      type: object
+      required: [id, name, media_type, size_bytes, checksum_sha256, collection, owner_id, current_version, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        media_type:
+          type: string
+          enum:
+            - application/pdf
+            - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+            - text/plain
+            - text/markdown
+        size_bytes:
+          type: integer
+          minimum: 1
+        checksum_sha256:
+          $ref: './shared.yaml#/components/schemas/Sha256Hex'
+        collection:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        current_version:
+          $ref: '#/components/schemas/DocumentVersion'
+        searchable_version_id:
+          type: [string, 'null']
+          format: uuid
+          description: Version currently used by search; differs from `current_version` while a reindex is in progress.
+        created_at:
+          type: string
+          format: date-time
+
+    DocumentVersion:
+      type: object
+      required: [id, version, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        parser_version:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/IngestionStatus'
+        error_code:
+          type: [string, 'null']
+          description: Set when `status` is `failed`, e.g. `parse_failed`, `no_extractable_text`.
+        created_at:
+          type: string
+          format: date-time
+
+    ConversationSummary:
+      type: object
+      required: [id, title, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Conversation:
+      allOf:
+        - $ref: '#/components/schemas/ConversationSummary'
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: '#/components/schemas/Message'
+
+    Message:
+      type: object
+      required: [id, role, content, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        answer:
+          description: Structured answer, on assistant messages from chat.
+          oneOf:
+            - $ref: './shared.yaml#/components/schemas/Answer'
+            - type: 'null'
+        run_id:
+          type: [string, 'null']
+          format: uuid
+          description: Agent run that produced this message, if any.
+        feedback:
+          oneOf:
+            - $ref: '#/components/schemas/Feedback'
+            - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+
+    FeedbackInput:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          type: string
+          enum: [helpful, not_helpful]
+        comment:
+          type: string
+          maxLength: 1000
+
+    Feedback:
+      allOf:
+        - $ref: '#/components/schemas/FeedbackInput'
+        - type: object
+          required: [updated_at]
+          properties:
+            updated_at:
+              type: string
+              format: date-time
+
+    ApprovalStatus:
+      type: string
+      enum: [pending, approved, rejected]
+
+    Approval:
+      type: object
+      required: [id, run_id, proposal, status, requested_by, requested_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        proposal:
+          $ref: './shared.yaml#/components/schemas/ActionProposal'
+        status:
+          $ref: '#/components/schemas/ApprovalStatus'
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        decided_by:
+          type: [string, 'null']
+          format: uuid
+        decided_at:
+          type: [string, 'null']
+          format: date-time
+        comment:
+          type: [string, 'null']
+
+    PublicAgentRun:
+      allOf:
+        - $ref: './shared.yaml#/components/schemas/AgentRun'
+        - type: object
+          properties:
+            approval_id:
+              type: [string, 'null']
+              format: uuid
+              description: The approval record for `action_proposal`, created by this API.
+
+    Collection:
+      type: object
+      required: [name, document_count]
+      properties:
+        name:
+          type: string
+        document_count:
+          type: integer
+          minimum: 0
+
+    EvaluationRunSummary:
+      type: object
+      required: [id, dataset, status, configuration, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        dataset:
+          type: string
+        dataset_size:
+          type: [integer, 'null']
+        status:
+          $ref: './shared.yaml#/components/schemas/EvaluationRunStatus'
+        configuration:
+          type: object
+          description: Snapshot of models, prompt versions, retrieval settings, and git commit.
+        metrics:
+          type: object
+          description: Metric name → value; `null` means not run (e.g. LLM-judged metrics on fake models).
+          additionalProperties:
+            type: [number, 'null']
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: [string, 'null']
+          format: date-time
+
+    EvaluationRunDetail:
+      allOf:
+        - $ref: '#/components/schemas/EvaluationRunSummary'
+        - type: object
+          required: [metrics_by_category, cases, limitations]
+          properties:
+            metrics_by_category:
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties:
+                  type: [number, 'null']
+            cases:
+              type: array
+              items:
+                type: object
+                required: [case_id, category, passed]
+                properties:
+                  case_id:
+                    type: string
+                  category:
+                    type: string
+                  passed:
+                    type: boolean
+                  scores:
+                    type: object
+                    additionalProperties:
+                      type: [number, 'null']
+                  failure_reason:
+                    type: [string, 'null']
+            limitations:
+              type: array
+              items:
+                type: string
+
+    AuditRecord:
+      type: object
+      required: [id, actor_id, action, result, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          description: e.g. `approval.decided`, `sql.executed`, `sql.rejected`, `sandbox.executed`.
+        target:
+          type: [string, 'null']
+        result:
+          type: string
+          enum: [succeeded, rejected, failed]
+        details:
+          type: object
+          description: Bounded metadata (hashes, counts, durations); never raw document content or secrets.
+        correlation_id:
+          type: [string, 'null']
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
