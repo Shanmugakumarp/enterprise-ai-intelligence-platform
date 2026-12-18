@@ -222,7 +222,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** `make up` from clean checkout migrates and reaches healthy state for all services; `.env.example` covers every required variable.
 
 ### EAIP-011 — Initial schema and dbmate migrations
-**Scope:** dbmate migrations in `db/migrations/` for `tenants`, `users`, `documents`, `document_versions`, `document_chunks` (`vector(N)` from config/ADR), `ingestion_jobs`, `conversations`, `messages`, `message_feedback`, `approvals`, `action_audit`, `evaluation_runs`; separate dev seed with two tenants and users per role.
+**Scope:** dbmate migrations in `db/migrations/` for the `app` schema in `docs/architecture/data-model.md` (`tenants`, `users`, `documents`, `document_versions`, `document_chunks` (`vector(1536)`), `ingestion_jobs`, `conversations`, `messages`, `message_feedback`, `agent_runs`, `approvals`, `sandbox_actions`, `action_audit`, `idempotency_keys`, `evaluation_runs`, `evaluation_case_results`), the `vector` extension, schemas, group roles, and grants (`docs/architecture/migrations.md`); separate dev seed with two tenants and users per role.
 **Acceptance:** `dbmate up` on empty DB in CI integration job; `dbmate down`/`up` round-trip locally; tenant FK + index on every tenant-scoped table; seed is idempotent; neither service runs migrations at startup.
 
 ### EAIP-012 — Node identity and tenant context (OIDC-compatible, dev issuer)
@@ -252,7 +252,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Integration test against Azurite; blob keys/URLs never appear in API responses.
 
 ### EAIP-018 — Document upload API
-**Scope:** `POST /api/v1/documents` (multipart): extension + MIME + size validation from config; SHA-256 checksum; tenant-scoped dedup; transactional `documents` + `document_versions` + `ingestion_jobs` (`queued`) (the worker picks the job up from the table, ADR-0014; no internal enqueue call); `Idempotency-Key` support; orphan-blob cleanup on DB failure.
+**Scope:** `POST /api/v1/documents` (multipart): extension + MIME + size validation from config; SHA-256 checksum; tenant-scoped dedup; transactional `documents` + `document_versions` + `ingestion_jobs` (`queued`) (the worker picks the job up from the table, ADR-0014; no internal enqueue call); `Idempotency-Key` support (shared middleware per `docs/api/README.md`, plus a timer deleting expired keys); orphan-blob cleanup on DB failure.
 **Acceptance:** Duplicate content in same tenant returns existing document; same content in another tenant creates a new one; unsupported type → 415, oversize → 413; retry with same idempotency key creates one job.
 
 ### EAIP-019 — Document list, detail, and reindex APIs

@@ -29,3 +29,39 @@ rules:
       function: pattern
       functionOptions:
         notMatch: *identity-names
+  # Every operation declares who may call it (docs/architecture/authorization.md).
+  operation-x-authorization:
+    description: Operations must declare `x-authorization` with roles and a tenant scope.
+    message: "{{error}}"
+    severity: error
+    given: "$.paths[*][get,put,post,patch,delete]"
+    then:
+      - field: x-authorization
+        function: truthy
+      - field: x-authorization
+        function: schema
+        functionOptions:
+          schema:
+            type: object
+            required: [roles, scope]
+            additionalProperties: false
+            properties:
+              roles:
+                type: array
+                uniqueItems: true
+                items:
+                  enum: [viewer, analyst, approver, admin]
+              scope:
+                enum: [public, tenant, owner]
+            if:
+              properties:
+                scope:
+                  const: public
+            then:
+              properties:
+                roles:
+                  maxItems: 0
+            else:
+              properties:
+                roles:
+                  minItems: 1

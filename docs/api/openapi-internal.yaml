@@ -35,6 +35,9 @@ paths:
     get:
       tags: [health]
       operationId: getLiveness
+      x-authorization:
+        roles: []
+        scope: public
       summary: The process is running
       security: []
       responses:
@@ -49,6 +52,9 @@ paths:
     get:
       tags: [health]
       operationId: getReadiness
+      x-authorization:
+        roles: []
+        scope: public
       summary: Dependencies (database) are reachable
       security: []
       responses:
@@ -69,6 +75,9 @@ paths:
     post:
       tags: [retrieval]
       operationId: internalSearchRetrieval
+      x-authorization:
+        roles: [analyst]
+        scope: tenant
       summary: Retrieve chunks from the token's tenant
       requestBody:
         required: true
@@ -96,6 +105,9 @@ paths:
     post:
       tags: [rag]
       operationId: internalAnswer
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: owner
       summary: Retrieve, generate, and validate a cited answer
       description: >-
         With `conversation_id`, the service checks the conversation belongs
@@ -154,6 +166,9 @@ paths:
     post:
       tags: [agents]
       operationId: internalStartAgentRun
+      x-authorization:
+        roles: [viewer, analyst]
+        scope: owner
       summary: Run the graph on the conversation's thread until it completes or interrupts
       requestBody:
         required: true
@@ -199,6 +214,9 @@ paths:
     get:
       tags: [agents]
       operationId: internalGetAgentRun
+      x-authorization:
+        roles: [viewer, analyst, approver]
+        scope: tenant
       summary: Get a run's steps and status from its checkpoint
       description: >-
         Any user in the run's tenant with a role allowed to read runs may
@@ -222,6 +240,9 @@ paths:
     post:
       tags: [agents]
       operationId: internalResumeAgentRun
+      x-authorization:
+        roles: [approver]
+        scope: tenant
       summary: Resume an interrupted run after a recorded approval decision
       description: >-
         The token's actor is the approver. The service checks the run is in
@@ -277,6 +298,9 @@ paths:
     post:
       tags: [evaluations]
       operationId: internalStartEvaluationRun
+      x-authorization:
+        roles: [analyst]
+        scope: tenant
       summary: Queue an evaluation run
       requestBody:
         required: true

@@ -40,10 +40,8 @@ Quoted from `BUILD_SPEC.md` §2.2:
 
 Features the spec wants but this plan cuts are listed with their cost in `ISSUE_BACKLOG.md`, "Cuts and what they cost".
 
-## Open questions for the design issues
+## Design questions resolved
 
-| Question | Why it matters | Resolved in |
-|---|---|---|
-| What is a "knowledge collection" (§3.2)? §7 has no collection entity. | The Playground and retrieval filters need a selectable scope. Proposed: a named document set within a tenant, stored as document metadata. | EAIP-005 |
-
-Decided: role names ([ADR-0005](../adr/0005-role-model.md)); chat returns one response with no streaming ([ADR-0015](../adr/0015-chat-request-response.md)).
+- Role names: [ADR-0005](../adr/0005-role-model.md).
+- Chat returns one response, no streaming: [ADR-0015](../adr/0015-chat-request-response.md).
+- A "knowledge collection" (§3.2) is a named document set within a tenant, stored as a label on each document: [data model](../architecture/data-model.md#collections).
