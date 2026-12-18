@@ -252,40 +252,31 @@ components:
           description: Also return the exact context string that would be sent to the model.
 
     RetrievedChunk:
-      type: object
-      required: [chunk_id, document_id, document_name, content, score, ranks]
-      properties:
-        chunk_id:
-          type: string
-          format: uuid
-        document_id:
-          type: string
-          format: uuid
-        document_name:
-          type: string
-        page_number:
-          type: [integer, 'null']
-        section:
-          type: [string, 'null']
-        content:
-          type: string
-        score:
-          type: number
-          description: Final score after the selected strategy (and reranking, if applied).
-        ranks:
-          type: object
-          description: 1-based rank per stage; absent when the stage did not run.
+      description: A retrieved chunk carries the same provenance fields as a citation.
+      allOf:
+        - $ref: '#/components/schemas/Citation'
+        - type: object
+          required: [content, score, ranks]
           properties:
-            vector:
-              type: integer
-            keyword:
-              type: integer
-            fused:
-              type: integer
-            before_rerank:
-              type: integer
-            after_rerank:
-              type: integer
+            content:
+              type: string
+            score:
+              type: number
+              description: Final score after the selected strategy (and reranking, if applied).
+            ranks:
+              type: object
+              description: 1-based rank per stage; absent when the stage did not run.
+              properties:
+                vector:
+                  type: integer
+                keyword:
+                  type: integer
+                fused:
+                  type: integer
+                before_rerank:
+                  type: integer
+                after_rerank:
+                  type: integer
 
     RetrievalSearchResponse:
       type: object
@@ -421,13 +412,29 @@ components:
         parameters:
           type: object
         payload_hash:
-          type: string
-          pattern: '^[a-f0-9]{64}$'
-          description: SHA-256 of the canonical JSON (RFC 8785) of {action, target, parameters}.
+          $ref: '#/components/schemas/Sha256Hex'
+
+    Sha256Hex:
+      description: Lower-case hex SHA-256. For proposals, the hash of the RFC 8785 canonical JSON of {action, target, parameters}.
+      type: string
+      pattern: '^[a-f0-9]{64}$'
 
     EvaluationRunStatus:
       type: string
       enum: [queued, running, completed, failed]
+
+    EvaluationRunRequest:
+      type: object
+      required: [dataset]
+      properties:
+        dataset:
+          type: string
+          maxLength: 200
+          description: Dataset file name under evals/datasets/.
+        configuration:
+          type: string
+          maxLength: 100
+          description: Named configuration (models, prompt versions, retrieval settings); defaults to the running configuration.
 
     AgentRun:
       type: object
@@ -465,10 +472,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ActionProposal'
             - type: 'null'
-        approval_id:
-          type: [string, 'null']
-          format: uuid
-          description: Set by the Node API, which owns approval records; always null in AI service responses.
         error_code:
           type: [string, 'null']
           description: Set when `status` is `failed`.

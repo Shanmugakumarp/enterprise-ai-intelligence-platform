@@ -48,9 +48,6 @@ paths:
       responses:
         '200':
           description: Health report; `status` is `ok` only when every component is up.
-          headers:
-            X-Correlation-Id:
-              $ref: './shared.yaml#/components/headers/CorrelationId'
           content:
             application/json:
               schema:
@@ -110,6 +107,8 @@ paths:
                     type: integer
         '400':
           $ref: './shared.yaml#/components/responses/BadRequest'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
         '404':
           $ref: './shared.yaml#/components/responses/NotFound'
 
@@ -268,6 +267,38 @@ paths:
           $ref: './shared.yaml#/components/responses/NotFound'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
+
+  /api/v1/collections:
+    get:
+      tags: [documents]
+      operationId: listCollections
+      summary: List the tenant's document collections
+      parameters:
+        - $ref: './shared.yaml#/components/parameters/Limit'
+        - $ref: './shared.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of collections, sorted by name.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './shared.yaml#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Collection'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
 
   /api/v1/chat:
     post:
@@ -320,6 +351,10 @@ paths:
           $ref: './shared.yaml#/components/responses/NotFound'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
         '504':
@@ -335,7 +370,7 @@ paths:
         - $ref: './shared.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A page of conversations.
+          description: A page of conversations, most recently updated first.
           content:
             application/json:
               schema:
@@ -361,12 +396,7 @@ paths:
       operationId: getConversation
       summary: Get a conversation with its full message history
       parameters:
-        - name: conversationId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/ConversationId'
       responses:
         '200':
           description: The conversation.
@@ -387,12 +417,7 @@ paths:
       operationId: rateMessage
       summary: Rate an assistant message; replaces the caller's previous rating
       parameters:
-        - name: messageId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/MessageId'
       requestBody:
         required: true
         content:
@@ -414,6 +439,8 @@ paths:
           $ref: './shared.yaml#/components/responses/Forbidden'
         '404':
           $ref: './shared.yaml#/components/responses/NotFound'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
 
   /api/v1/retrieval/search:
     post:
@@ -439,6 +466,8 @@ paths:
           $ref: './shared.yaml#/components/responses/Unauthorized'
         '403':
           $ref: './shared.yaml#/components/responses/Forbidden'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
         '504':
@@ -469,11 +498,15 @@ paths:
                   description: Continue in an existing conversation (shares its checkpoint thread).
       responses:
         '200':
-          description: The run, `completed`, `failed`, or `waiting_for_approval`.
+          description: >-
+            The run, `completed`, `failed`, or `waiting_for_approval` (with
+            `approval_id` set). If the AI service does not answer within the
+            timeout, the run may still finish or interrupt; getAgentRun
+            reconciles it.
           content:
             application/json:
               schema:
-                $ref: './shared.yaml#/components/schemas/AgentRun'
+                $ref: '#/components/schemas/PublicAgentRun'
         '400':
           $ref: './shared.yaml#/components/responses/BadRequest'
         '401':
@@ -484,6 +517,10 @@ paths:
           $ref: './shared.yaml#/components/responses/NotFound'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
         '504':
@@ -494,6 +531,11 @@ paths:
       tags: [agents]
       operationId: getAgentRun
       summary: Get a run with its steps and current status
+      description: >-
+        Reads the run from the AI service and reconciles it with the
+        approval records: a run waiting for approval without an approval
+        record gets one, and an approved or rejected approval whose run is
+        still waiting is resumed again (resume is idempotent by approval).
       parameters:
         - $ref: '#/components/parameters/RunId'
       responses:
@@ -502,13 +544,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './shared.yaml#/components/schemas/AgentRun'
+                $ref: '#/components/schemas/PublicAgentRun'
         '401':
           $ref: './shared.yaml#/components/responses/Unauthorized'
         '403':
           $ref: './shared.yaml#/components/responses/Forbidden'
         '404':
           $ref: './shared.yaml#/components/responses/NotFound'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
 
   /api/v1/approvals:
     get:
@@ -586,15 +632,18 @@ paths:
                   type: string
                   enum: [approve, reject]
                 payload_hash:
-                  type: string
-                  pattern: '^[a-f0-9]{64}$'
-                  description: The hash shown to the approver; must equal the stored proposal's hash.
+                  $ref: './shared.yaml#/components/schemas/Sha256Hex'
                 comment:
                   type: string
                   maxLength: 1000
       responses:
         '200':
-          description: Decision recorded; for `approve`, the resumed run's outcome is in `run`.
+          description: >-
+            The decision is committed before the run is resumed. `run` holds
+            the resumed run; it is absent if the AI service failed or timed
+            out, in which case getAgentRun resumes it later. Repeating the
+            same decision by the same approver returns this response again
+            instead of `approval_already_decided`.
           content:
             application/json:
               schema:
@@ -604,7 +653,7 @@ paths:
                   approval:
                     $ref: '#/components/schemas/Approval'
                   run:
-                    $ref: './shared.yaml#/components/schemas/AgentRun'
+                    $ref: '#/components/schemas/PublicAgentRun'
         '400':
           $ref: './shared.yaml#/components/responses/BadRequest'
         '401':
@@ -615,6 +664,10 @@ paths:
           $ref: './shared.yaml#/components/responses/NotFound'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
         '504':
@@ -630,7 +683,7 @@ paths:
         - $ref: './shared.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A page of evaluation run summaries.
+          description: A page of evaluation run summaries, newest first.
           content:
             application/json:
               schema:
@@ -660,7 +713,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EvaluationRunRequest'
+              $ref: './shared.yaml#/components/schemas/EvaluationRunRequest'
       responses:
         '202':
           description: Run queued.
@@ -676,8 +729,14 @@ paths:
           $ref: './shared.yaml#/components/responses/Forbidden'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: './shared.yaml#/components/responses/UnprocessableContent'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
 
   /api/v1/evaluations/{evaluationRunId}:
     get:
@@ -685,12 +744,7 @@ paths:
       operationId: getEvaluationRun
       summary: Get one evaluation run with metrics by category and per-case results
       parameters:
-        - name: evaluationRunId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/EvaluationRunId'
       responses:
         '200':
           description: The evaluation run.
@@ -780,6 +834,27 @@ components:
       schema:
         type: string
         format: uuid
+    ConversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EvaluationRunId:
+      name: evaluationRunId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
 
   schemas:
     Health:
@@ -847,8 +922,7 @@ components:
           type: integer
           minimum: 1
         checksum_sha256:
-          type: string
-          pattern: '^[a-f0-9]{64}$'
+          $ref: './shared.yaml#/components/schemas/Sha256Hex'
         collection:
           type: string
         owner_id:
@@ -995,18 +1069,25 @@ components:
         comment:
           type: [string, 'null']
 
-    EvaluationRunRequest:
+    PublicAgentRun:
+      allOf:
+        - $ref: './shared.yaml#/components/schemas/AgentRun'
+        - type: object
+          properties:
+            approval_id:
+              type: [string, 'null']
+              format: uuid
+              description: The approval record for `action_proposal`, created by this API.
+
+    Collection:
       type: object
-      required: [dataset]
+      required: [name, document_count]
       properties:
-        dataset:
+        name:
           type: string
-          maxLength: 200
-          description: Dataset file name under evals/datasets/.
-        configuration:
-          type: string
-          maxLength: 100
-          description: Named configuration (models, prompt versions, retrieval settings); defaults to the running configuration.
+        document_count:
+          type: integer
+          minimum: 0
 
     EvaluationRunSummary:
       type: object

@@ -87,6 +87,8 @@ paths:
           $ref: './shared.yaml#/components/responses/BadRequest'
         '401':
           $ref: './shared.yaml#/components/responses/Unauthorized'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
         '504':
           $ref: './shared.yaml#/components/responses/GatewayTimeout'
 
@@ -95,6 +97,11 @@ paths:
       tags: [rag]
       operationId: internalAnswer
       summary: Retrieve, generate, and validate a cited answer
+      description: >-
+        With `conversation_id`, the service checks the conversation belongs
+        to the token's tenant and actor, uses its most recent messages
+        (bounded by configuration) to interpret follow-up questions, and
+        stores the question and answer as messages in it.
       requestBody:
         required: true
         content:
@@ -107,6 +114,10 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 4000
+                conversation_id:
+                  type: string
+                  format: uuid
+                  description: Created by the Node API.
                 filters:
                   $ref: './shared.yaml#/components/schemas/RetrievalFilters'
       responses:
@@ -120,12 +131,20 @@ paths:
                 properties:
                   answer:
                     $ref: './shared.yaml#/components/schemas/Answer'
+                  message_id:
+                    type: [string, 'null']
+                    format: uuid
+                    description: The stored assistant message; null without `conversation_id`.
                   trace_id:
                     type: [string, 'null']
         '400':
           $ref: './shared.yaml#/components/responses/BadRequest'
         '401':
           $ref: './shared.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
         '504':
@@ -147,7 +166,7 @@ paths:
                 conversation_id:
                   type: string
                   format: uuid
-                  description: Created by the Node API; used as the checkpoint thread ID. The service checks it belongs to the token's tenant and actor.
+                  description: Created by the Node API; used as the checkpoint thread ID. Starting or continuing a thread requires the conversation to belong to the token's tenant and actor.
                 request:
                   type: string
                   minLength: 1
@@ -169,6 +188,8 @@ paths:
           $ref: './shared.yaml#/components/responses/NotFound'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
         '503':
           $ref: './shared.yaml#/components/responses/ServiceUnavailable'
         '504':
@@ -179,13 +200,12 @@ paths:
       tags: [agents]
       operationId: internalGetAgentRun
       summary: Get a run's steps and status from its checkpoint
+      description: >-
+        Any user in the run's tenant with a role allowed to read runs may
+        read it (the approver is usually not the conversation's owner); a run
+        in another tenant is `404`.
       parameters:
-        - name: runId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/RunId'
       responses:
         '200':
           description: The run.
@@ -204,18 +224,14 @@ paths:
       operationId: internalResumeAgentRun
       summary: Resume an interrupted run after a recorded approval decision
       description: >-
-        The token's actor is the approver. The service re-checks the approver
-        role, recomputes the checkpointed proposal's hash, and refuses with
-        `payload_hash_mismatch` if it differs from `payload_hash`. A run that
-        already resumed for this approval returns its current state without
-        executing again.
+        The token's actor is the approver. The service checks the run is in
+        the token's tenant (not that the approver owns the conversation),
+        re-checks the approver role, recomputes the checkpointed proposal's
+        hash, and refuses with `payload_hash_mismatch` if it differs from
+        `payload_hash`. A run that already resumed for this approval returns
+        its current state without executing again.
       parameters:
-        - name: threadId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/ThreadId'
       requestBody:
         required: true
         content:
@@ -234,8 +250,7 @@ paths:
                   type: string
                   enum: [approve, reject]
                 payload_hash:
-                  type: string
-                  pattern: '^[a-f0-9]{64}$'
+                  $ref: './shared.yaml#/components/schemas/Sha256Hex'
       responses:
         '200':
           description: The run after the decision (`completed`, `rejected`, or `failed`).
@@ -253,6 +268,8 @@ paths:
           $ref: './shared.yaml#/components/responses/NotFound'
         '409':
           $ref: './shared.yaml#/components/responses/Conflict'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
         '504':
           $ref: './shared.yaml#/components/responses/GatewayTimeout'
 
@@ -266,19 +283,15 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [evaluation_run_id, dataset]
-              properties:
-                evaluation_run_id:
-                  type: string
-                  format: uuid
-                  description: Generated by the Node API so a retried call cannot start a second run.
-                dataset:
-                  type: string
-                  maxLength: 200
-                configuration:
-                  type: string
-                  maxLength: 100
+              allOf:
+                - $ref: './shared.yaml#/components/schemas/EvaluationRunRequest'
+                - type: object
+                  required: [evaluation_run_id]
+                  properties:
+                    evaluation_run_id:
+                      type: string
+                      format: uuid
+                      description: Generated by the Node API so a retried call cannot start a second run.
       responses:
         '202':
           description: Run queued (or already queued under this ID).
@@ -299,6 +312,8 @@ paths:
           $ref: './shared.yaml#/components/responses/Unauthorized'
         '403':
           $ref: './shared.yaml#/components/responses/Forbidden'
+        '413':
+          $ref: './shared.yaml#/components/responses/PayloadTooLarge'
 
 components:
   securitySchemes:
@@ -307,16 +322,33 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Short-lived ES256 token minted by the Node API per call; see docs/api/authentication.md.
+  parameters:
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ThreadId:
+      name: threadId
+      in: path
+      required: true
+      description: The conversation ID, which is the checkpoint thread ID.
+      schema:
+        type: string
+        format: uuid
   schemas:
     Probe:
+      description: Probe body for the container platform. Probes return this shape, not problem details, on 503.
       type: object
       required: [status]
       properties:
         status:
           type: string
-          enum: [ok, unavailable]
+          enum: [ok, down]
         checks:
           type: object
           additionalProperties:
             type: string
-            enum: [ok, unavailable]
+            enum: [up, down]

@@ -324,7 +324,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Disabled config makes zero extra model calls (test with fake call counter).
 
 ### EAIP-036 — RAG Playground API and UI
-**Scope:** `POST /api/v1/retrieval/search` (Node, tenant-scoped) → Python search; UI: collection/metadata filters, top-k, strategy (vector/hybrid), rerank toggle, side-by-side comparison, scores, final LLM context preview.
+**Scope:** `POST /api/v1/retrieval/search` and `GET /api/v1/collections` (Node, tenant-scoped) → Python search; UI: collection/metadata filters, top-k, strategy (vector/hybrid), rerank toggle, side-by-side comparison, scores, final LLM context preview.
 **Acceptance:** Week 4 deliverable demonstrable; context preview shows only chunks the user's tenant can read.
 
 ## M3 — Agents and operational data (Weeks 7–11)
@@ -338,7 +338,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Node output matches the answer contract; no retrieval/LLM logic duplicated from services.
 
 ### EAIP-039 — Postgres checkpointer and conversation persistence
-**Scope:** LangGraph Postgres checkpointer set up per installed package docs; a one-shot `.setup()` command in the AI service image, added to the Compose `migrate` step after dbmate and to the deployment runbook (ADR-0009, ADR-0013); `thread_id` ↔ conversation; `POST /internal/v1/agents/run`, `GET /internal/v1/agents/runs/{runId}`; messages persisted; conversation tenant/owner verified before loading a thread.
+**Scope:** LangGraph Postgres checkpointer set up per installed package docs; a one-shot `.setup()` command in the AI service image, added to the Compose `migrate` step after dbmate and to the deployment runbook (ADR-0009, ADR-0013); `thread_id` ↔ conversation; `POST /internal/v1/agents/run`, `GET /internal/v1/agents/runs/{runId}`; messages persisted; starting or continuing a thread requires the conversation's tenant and owner to match the token; run reads check tenant and role only (approvers read runs they do not own).
 **Acceptance:** Integration test: restart service mid-conversation → history continues; foreign `thread_id` → 404.
 
 ### EAIP-040 — Conversation and feedback APIs in Node
@@ -508,7 +508,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 ## Deferred — blocked
 
 ### EAIP-080 — Bind a production OIDC identity provider (blocked)
-**Scope:** External prerequisite: an OIDC IdP (Entra ID app registration, or self-hosted open-source Keycloak). Point EAIP-012 validation at its issuer/JWKS, replace the EAIP-013 dev login with an OIDC client, remove `AUTH_DEV_ALLOW_REMOTE` from the Azure deployment, and drop the ingress IP allowlist dependency.
+**Scope:** External prerequisite: an OIDC IdP (Entra ID app registration, or self-hosted open-source Keycloak). Point EAIP-012 validation at its issuer/JWKS, replace the EAIP-013 dev login with an OIDC client, remove `AUTH_DEV_ALLOW_REMOTE` from the Azure deployment, and drop the ingress IP allowlist dependency. With Entra ID, also require a managed-identity token from the Node API on internal calls, alongside the signed internal token (ADR-0019).
 **Acceptance:** Azure deployment rejects dev-issuer tokens; real login works; tenant/role mapping unchanged.
 
 ---

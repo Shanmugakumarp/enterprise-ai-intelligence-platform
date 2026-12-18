@@ -24,6 +24,7 @@ The backlog's cuts table stays the record of what is missing and what it saved. 
 | Reduced admin and Data Analyst screens | EAIP-065 reduced, EAIP-052 cut | Operations dashboard, metrics views, dedicated data-analysis UI | EAIP-065, EAIP-052 |
 | No saving Playground queries as eval cases | EAIP-064 cut | One-click eval case capture | EAIP-064 |
 | No standalone approvals page | EAIP-051 merged into EAIP-050 | A dedicated approvals inbox or screen | A new issue |
+| Internal calls authenticated only by an application-signed token | ADR-0019 | Managed-identity or Entra-secured service-to-service calls | EAIP-080 |
 
 ## Consequences
 

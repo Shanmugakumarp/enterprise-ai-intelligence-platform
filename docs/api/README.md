@@ -35,7 +35,7 @@ The ruleset is [`/.spectral.yaml`](../../.spectral.yaml): Spectral's OpenAPI rul
 
 ## Errors
 
-Every 4xx and 5xx response is `application/problem+json`:
+Every 4xx and 5xx response is `application/problem+json`, except the AI service's `/health/ready` probe, which answers `503` with its own small status body for the container platform:
 
 ```json
 {
@@ -73,7 +73,7 @@ Every 4xx and 5xx response is `application/problem+json`:
 ## Correlation IDs
 
 - The Node API reads `X-Correlation-Id` from the request if it is a UUID, otherwise generates one.
-- It returns the ID in the `X-Correlation-Id` response header and in every problem body, writes it to every log line, and passes it to the AI service in the internal token (`cid`) and the same header.
+- It returns the ID in the `X-Correlation-Id` header of every response, success or error, and in every problem body, writes it to every log line, and passes it to the AI service in the internal token (`cid`) and the same header. The header is a global convention and is not repeated on each operation in the OpenAPI files.
 - The AI service logs it and attaches it to LangSmith run metadata when tracing is on.
 
 ## Pagination
@@ -82,6 +82,7 @@ Every 4xx and 5xx response is `application/problem+json`:
 - Response: `{ "items": [...], "next_cursor": "..." }`; `next_cursor` is `null` on the last page.
 - Cursors encode the sort key and ID of the last item, so pages stay stable while new items arrive. Each list endpoint's sort order is stated in its response description.
 - An invalid or foreign cursor is `400 validation_failed`.
+- Exception: `listDevUsers` returns the short fixed list of seeded users as a plain array.
 
 ## Idempotency
 
@@ -95,11 +96,21 @@ For operations a client may retry after a network failure:
 Semantics:
 
 - The key is a client-generated UUID, scoped to tenant, actor, and operation, and kept for 24 hours.
-- The API stores a hash of the request (JSON body, or file checksum plus form fields) with the key.
-- Same key, same request, first call finished: the stored status and body are returned again, with header `Idempotent-Replayed: true`.
+- The API stores a hash of the request with the key: HTTP method, resolved path (so `/documents/A/reindex` and `/documents/B/reindex` differ), and the JSON body or the file checksum plus form fields.
+- Same key, same request, first call finished with 2xx or 4xx: the stored status and body are returned again, with header `Idempotent-Replayed: true` (a global convention, like `X-Correlation-Id`).
+- 5xx responses are not stored, so a retry with the same key runs the operation again.
 - Same key, same request, first call still running: `409 idempotency_in_progress`.
 - Same key, different request: `422 idempotency_key_reused`.
 - Internal calls are idempotent by ID instead: resume by `approval_id`, evaluation runs by `evaluation_run_id`.
+
+## Long-running runs and recovery
+
+Agent runs and resumes are synchronous (ADR-0015) but may outlive the 60 s Node timeout. The rules that keep a run recoverable:
+
+- The AI service checkpoints every step, so a run continues to completion or interrupt even if the Node API stopped waiting.
+- **Approval records are reconciled on read.** `getAgentRun` asks the AI service for the run. If it is `waiting_for_approval` and has no approval record, the Node API creates one (`approvals.run_id` is unique, so this happens once).
+- **Decisions are committed before resume.** `decideApproval` stores the decision, then calls resume. If resume fails or times out, the decision stands and the response omits `run`; the next `getAgentRun` sees an approved or rejected approval on a waiting run and calls resume again, which is idempotent by `approval_id`.
+- Repeating the same decision by the same approver is treated as a retry and returns the stored outcome, not `approval_already_decided`; a different decision or a different approver still gets `409 approval_already_decided`.
 
 ## Limits
 
@@ -123,8 +134,10 @@ Defaults; each is configuration.
 |---|---|
 | Added `GET /api/v1/conversations`, `POST /api/v1/messages/{id}/feedback`, `POST /api/v1/retrieval/search`, `POST /api/v1/agents/runs`, `GET /api/v1/agents/runs/{id}`, `GET /api/v1/admin/audit` | Needed by the stories in `docs/product/user-stories.md` (CH-03, CH-04, PG-01, AS-01, AD-02). |
 | Added `GET /api/v1/approvals/{id}` | The approval panel shows one proposal (AS-04). |
+| Added `GET /api/v1/collections` | The Playground lets users pick a collection (PG-01). |
 | Added `POST /api/v1/evaluations`, `GET /api/v1/evaluations/{id}` | Analysts start runs and drill into results from the Studio (EV-02, EV-03). |
 | Added `/api/v1/dev-auth/*` | Development issuer ([ADR-0004](../adr/0004-identity-oidc-with-dev-issuer.md)); exists only when `AUTH_MODE=dev`. |
-| Added `GET /internal/v1/agents/runs/{runId}` | The Node API reads run steps from the AI service, which owns checkpoints. |
+| Added `GET /internal/v1/agents/runs/{runId}` | The Node API reads run steps from the AI service, which owns checkpoints, and reconciles approvals from them. |
+| Added `conversation_id` to `/internal/v1/rag/answer` | Follow-up questions need the conversation's recent messages (CH-03). |
 | Removed `POST /internal/v1/ingestion/jobs` and `GET /internal/v1/ingestion/jobs/{id}` | The Node API creates the document, version, and `queued` job row in one transaction, and the worker claims jobs from the table ([ADR-0014](../adr/0014-ingestion-job-queue.md)). An enqueue call would add a failure point between the two; status is read from the same rows. |
 | Run IDs and checkpoint threads | `conversation_id` is the LangGraph thread ID, so `/internal/v1/agents/{thread_id}/resume` takes a conversation ID plus `run_id`. |

@@ -7,6 +7,7 @@ rules:
   operation-description: off
   # Tenant, actor, and roles come only from validated tokens (BUILD_SPEC.md §8.3).
   # $refs are resolved before these rules run, so nested and shared schemas are covered.
+  # One case-insensitive pattern for both rules; `[_-]?` covers snake_case, kebab-case headers, and camelCase.
   no-identity-in-request-body:
     description: Request bodies must not carry tenant, actor, or role fields.
     message: "'{{property}}' in a request body: identity comes from the token."
@@ -16,7 +17,7 @@ rules:
       field: "@key"
       function: pattern
       functionOptions:
-        notMatch: "^(tenant|tenant_id|tenantId|actor|actor_id|actorId|user_id|userId|owner_id|ownerId|role|roles|decided_by|requested_by)$"
+        notMatch: &identity-names "/^(x-)?(tenant|tenant[_-]?id|actor|actor[_-]?id|user[_-]?id|owner[_-]?id|role|roles|decided[_-]?by|requested[_-]?by)$/i"
   no-identity-in-parameters:
     description: Query, header, and cookie parameters must not carry tenant, actor, or role values.
     message: "Parameter '{{value}}': identity comes from the token."
@@ -27,4 +28,4 @@ rules:
     then:
       function: pattern
       functionOptions:
-        notMatch: "/^(tenant|tenant_id|tenantid|x-tenant-id|actor|actor_id|user_id|userid|owner_id|role|roles)$/i"
+        notMatch: *identity-names
