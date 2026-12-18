@@ -1,0 +1,322 @@
+openapi: 3.1.0
+info:
+  title: Enterprise AI Intelligence Platform — internal AI service API
+  version: 0.1.0
+  description: >-
+    Served by the Python AI service; called only by the Node.js API over the
+    internal network. Every /internal call carries a signed internal token
+    (docs/api/authentication.md); tenant, actor, and roles come only from that
+    token. Not exposed to browsers.
+  contact:
+    name: Enterprise AI Intelligence Platform
+    url: https://github.com/Shanmugakumarp/enterprise-ai-intelligence-platform
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8000
+    description: Local development
+tags:
+  - name: health
+    description: Probes for the container platform.
+  - name: retrieval
+    description: Retrieval over the caller's tenant.
+  - name: rag
+    description: Single-turn RAG answers.
+  - name: agents
+    description: LangGraph runs, checkpoints, and resume after approval.
+  - name: evaluations
+    description: Evaluation runner.
+security:
+  - internalToken: []
+
+paths:
+  /health/live:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: The process is running
+      security: []
+      responses:
+        '200':
+          description: Alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Dependencies (database) are reachable
+      security: []
+      responses:
+        '200':
+          description: Ready to serve.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+        '503':
+          description: A dependency is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+
+  /internal/v1/retrieval/search:
+    post:
+      tags: [retrieval]
+      operationId: internalSearchRetrieval
+      summary: Retrieve chunks from the token's tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './shared.yaml#/components/schemas/RetrievalSearchRequest'
+      responses:
+        '200':
+          description: Ranked chunks.
+          content:
+            application/json:
+              schema:
+                $ref: './shared.yaml#/components/schemas/RetrievalSearchResponse'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /internal/v1/rag/answer:
+    post:
+      tags: [rag]
+      operationId: internalAnswer
+      summary: Retrieve, generate, and validate a cited answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                filters:
+                  $ref: './shared.yaml#/components/schemas/RetrievalFilters'
+      responses:
+        '200':
+          description: The validated answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answer]
+                properties:
+                  answer:
+                    $ref: './shared.yaml#/components/schemas/Answer'
+                  trace_id:
+                    type: [string, 'null']
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /internal/v1/agents/run:
+    post:
+      tags: [agents]
+      operationId: internalStartAgentRun
+      summary: Run the graph on the conversation's thread until it completes or interrupts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversation_id, request]
+              properties:
+                conversation_id:
+                  type: string
+                  format: uuid
+                  description: Created by the Node API; used as the checkpoint thread ID. The service checks it belongs to the token's tenant and actor.
+                request:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+      responses:
+        '200':
+          description: The run; `action_proposal` is set when it interrupted for approval.
+          content:
+            application/json:
+              schema:
+                $ref: './shared.yaml#/components/schemas/AgentRun'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '503':
+          $ref: './shared.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /internal/v1/agents/runs/{runId}:
+    get:
+      tags: [agents]
+      operationId: internalGetAgentRun
+      summary: Get a run's steps and status from its checkpoint
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: './shared.yaml#/components/schemas/AgentRun'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+
+  /internal/v1/agents/{threadId}/resume:
+    post:
+      tags: [agents]
+      operationId: internalResumeAgentRun
+      summary: Resume an interrupted run after a recorded approval decision
+      description: >-
+        The token's actor is the approver. The service re-checks the approver
+        role, recomputes the checkpointed proposal's hash, and refuses with
+        `payload_hash_mismatch` if it differs from `payload_hash`. A run that
+        already resumed for this approval returns its current state without
+        executing again.
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [run_id, approval_id, decision, payload_hash]
+              properties:
+                run_id:
+                  type: string
+                  format: uuid
+                approval_id:
+                  type: string
+                  format: uuid
+                decision:
+                  type: string
+                  enum: [approve, reject]
+                payload_hash:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+      responses:
+        '200':
+          description: The run after the decision (`completed`, `rejected`, or `failed`).
+          content:
+            application/json:
+              schema:
+                $ref: './shared.yaml#/components/schemas/AgentRun'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './shared.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './shared.yaml#/components/responses/Conflict'
+        '504':
+          $ref: './shared.yaml#/components/responses/GatewayTimeout'
+
+  /internal/v1/evaluations/run:
+    post:
+      tags: [evaluations]
+      operationId: internalStartEvaluationRun
+      summary: Queue an evaluation run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [evaluation_run_id, dataset]
+              properties:
+                evaluation_run_id:
+                  type: string
+                  format: uuid
+                  description: Generated by the Node API so a retried call cannot start a second run.
+                dataset:
+                  type: string
+                  maxLength: 200
+                configuration:
+                  type: string
+                  maxLength: 100
+      responses:
+        '202':
+          description: Run queued (or already queued under this ID).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [evaluation_run_id, status]
+                properties:
+                  evaluation_run_id:
+                    type: string
+                    format: uuid
+                  status:
+                    $ref: './shared.yaml#/components/schemas/EvaluationRunStatus'
+        '400':
+          $ref: './shared.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './shared.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './shared.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    internalToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived ES256 token minted by the Node API per call; see docs/api/authentication.md.
+  schemas:
+    Probe:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [ok, unavailable]

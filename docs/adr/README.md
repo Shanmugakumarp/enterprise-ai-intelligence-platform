@@ -24,3 +24,4 @@ Format: title, status, date, the `BUILD_SPEC.md` §19 row or backlog item it set
 | [0016](0016-reranker.md) | Reranker interface with a fake; open-source cross-encoder candidate | Accepted | Reranker provider |
 | [0017](0017-release-limitations.md) | First-release limitations and the claims they rule out | Accepted (living register) | Limitations |
 | [0018](0018-node-backend-modules.md) | Node backend modules beyond and instead of §6's list | Accepted | Node module layout |
+| [0019](0019-internal-service-token.md) | Signed per-call token from the Node API to the AI service | Accepted | Service-to-service authentication |

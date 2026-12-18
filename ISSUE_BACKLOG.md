@@ -252,7 +252,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Integration test against Azurite; blob keys/URLs never appear in API responses.
 
 ### EAIP-018 — Document upload API
-**Scope:** `POST /api/v1/documents` (multipart): extension + MIME + size validation from config; SHA-256 checksum; tenant-scoped dedup; transactional `documents` + `document_versions` + `ingestion_jobs` (`queued`); call `/internal/v1/ingestion/jobs`; `Idempotency-Key` support; orphan-blob cleanup on DB failure.
+**Scope:** `POST /api/v1/documents` (multipart): extension + MIME + size validation from config; SHA-256 checksum; tenant-scoped dedup; transactional `documents` + `document_versions` + `ingestion_jobs` (`queued`) (the worker picks the job up from the table, ADR-0014; no internal enqueue call); `Idempotency-Key` support; orphan-blob cleanup on DB failure.
 **Acceptance:** Duplicate content in same tenant returns existing document; same content in another tenant creates a new one; unsupported type → 415, oversize → 413; retry with same idempotency key creates one job.
 
 ### EAIP-019 — Document list, detail, and reindex APIs
@@ -276,7 +276,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Tests: chunks never cross page boundaries when page metadata exists; same input + config → identical chunks/hashes.
 
 ### EAIP-024 — Ingestion worker with durable job states
-**Scope:** `POST/GET /internal/v1/ingestion/jobs`; worker claims jobs (mechanism per ADR) with lease; `queued → processing → indexed | failed`; `attempts`, max attempts, backoff, `error_code`; stale-lease recovery; re-running a version replaces its chunks. Embedding stage added in EAIP-027.
+**Scope:** Worker claims `queued` jobs from `ingestion_jobs` with `FOR UPDATE SKIP LOCKED` and a lease (ADR-0014; no internal ingestion endpoints, see `docs/api/README.md`); `queued → processing → indexed | failed`; `attempts`, max attempts, backoff, `error_code`; stale-lease recovery; re-running a version replaces its chunks. Embedding stage added in EAIP-027.
 **Acceptance:** Integration test: upload fixture → chunks persisted; killed worker mid-job → job recovered and completed once; permanent parse error → `failed` without retry loop. Week 2 deliverable "chunks inspectable" met via test or dev endpoint.
 
 ### EAIP-025 — Demo knowledge corpus
@@ -338,7 +338,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Node output matches the answer contract; no retrieval/LLM logic duplicated from services.
 
 ### EAIP-039 — Postgres checkpointer and conversation persistence
-**Scope:** LangGraph Postgres checkpointer set up per installed package docs; a one-shot `.setup()` command in the AI service image, added to the Compose `migrate` step after dbmate and to the deployment runbook (ADR-0009, ADR-0013); `thread_id` ↔ conversation; `POST /internal/v1/agents/run`; messages persisted; conversation tenant/owner verified before loading a thread.
+**Scope:** LangGraph Postgres checkpointer set up per installed package docs; a one-shot `.setup()` command in the AI service image, added to the Compose `migrate` step after dbmate and to the deployment runbook (ADR-0009, ADR-0013); `thread_id` ↔ conversation; `POST /internal/v1/agents/run`, `GET /internal/v1/agents/runs/{runId}`; messages persisted; conversation tenant/owner verified before loading a thread.
 **Acceptance:** Integration test: restart service mid-conversation → history continues; foreign `thread_id` → 404.
 
 ### EAIP-040 — Conversation and feedback APIs in Node
@@ -374,7 +374,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Validator rejects observations without an evidence reference; missing data appears in `gaps`. Seeded scenario produces deployment-correlated findings.
 
 ### EAIP-048 — Action proposal, approval interrupt, and approvals API
-**Scope:** Side-effect request → action proposal; canonical JSON SHA-256 payload hash; LangGraph interrupt; Node `approvals` record; `GET /api/v1/approvals`, `POST /api/v1/approvals/{id}/decision` (approver role, tenant); approve → Node calls `/internal/v1/agents/{thread_id}/resume` with approval id + hash; Python verifies hash against checkpointed proposal; reject path recorded.
+**Scope:** Side-effect request → action proposal; canonical JSON SHA-256 payload hash; LangGraph interrupt; Node `approvals` record; `GET /api/v1/approvals`, `GET /api/v1/approvals/{id}`, `POST /api/v1/approvals/{id}/decision` (approver role, tenant); approve → Node calls `/internal/v1/agents/{thread_id}/resume` with approval id + hash; Python verifies hash against checkpointed proposal; reject path recorded.
 **Acceptance:** Integration test: interrupt → approve → resume completes; reject → no execution; hash mismatch → refused and audited.
 
 ### EAIP-049 — Sandbox action executor and audit trail
@@ -432,7 +432,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Numbers in report traceable to `evaluation_runs` ids. No metrics from fake providers are published as results.
 
 ### EAIP-063 — Evaluation Studio UI
-**Scope:** `GET /api/v1/evaluations`; run list; metrics by category; compare two runs; failing-case drill-down.
+**Scope:** `GET /api/v1/evaluations`, `GET /api/v1/evaluations/{id}`, `POST /api/v1/evaluations` (starts a run via `/internal/v1/evaluations/run`); run list; metrics by category; compare two runs; failing-case drill-down.
 **Acceptance:** Component tests for comparison view; limitations shown next to metrics.
 
 ### EAIP-064 — Save Playground query as evaluation case draft (Deferred — cut, P1)
