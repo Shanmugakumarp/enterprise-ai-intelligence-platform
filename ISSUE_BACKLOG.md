@@ -400,7 +400,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Full test suite passes with tracing disabled and no LangSmith key; redactor unit tests.
 
 ### EAIP-055 — Evaluation dataset schema and labeled retrieval subset
-**Scope:** JSONL schema in `evals/datasets/` (id, category, tenant, question, expected answer/criteria, relevant doc/chunk ids, expected intent/tool, expected evidence status); CI validator; first ~15 labeled retrieval cases.
+**Scope:** Cases validate against `schemas/eval-case.schema.json` (EAIP-006); CI validator for every `evals/datasets/*.jsonl` line; first ~15 labeled retrieval cases.
 **Acceptance:** CI fails on schema-invalid cases.
 
 ### EAIP-056 — Retrieval evaluators and baseline comparison

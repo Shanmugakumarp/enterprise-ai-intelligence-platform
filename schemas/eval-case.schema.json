@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvaluationCase",
+  "description": "One line of an evaluation dataset in evals/datasets/*.jsonl (BUILD_SPEC.md §11.2). Design: docs/architecture/evaluation.md.",
+  "type": "object",
+  "required": ["id", "category", "tenant", "user", "question", "expected"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*-[0-9]{3}$",
+      "description": "Stable, unique within the dataset, e.g. `incident-003`."
+    },
+    "category": {
+      "enum": [
+        "single_document",
+        "multi_document",
+        "page_section",
+        "no_answer",
+        "ambiguous",
+        "incident",
+        "sql_tool",
+        "unauthorized_access",
+        "prompt_injection",
+        "citation_support"
+      ]
+    },
+    "tenant": {
+      "type": "string",
+      "description": "Seed tenant key the case runs in, e.g. `tenant-a`."
+    },
+    "user": {
+      "type": "string",
+      "description": "Seed user key whose identity and roles the case runs with, e.g. `sre-a`."
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "expected": {
+      "type": "object",
+      "required": ["evidence_status"],
+      "additionalProperties": false,
+      "properties": {
+        "evidence_status": {
+          "enum": ["sufficient", "partial", "insufficient"]
+        },
+        "answer_criteria": {
+          "type": "array",
+          "description": "Facts or properties a correct answer must contain; checked deterministically where possible and by the judge rubric otherwise.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "reference_answer": {
+          "type": "string",
+          "description": "Optional model answer for the judge."
+        },
+        "relevant_documents": {
+          "type": "array",
+          "description": "Corpus paths under evals/corpus/ (stable across re-ingestion, unlike document UUIDs).",
+          "items": { "type": "string", "pattern": "^[^/].*\\.(pdf|docx|txt|md)$" },
+          "uniqueItems": true
+        },
+        "relevant_locations": {
+          "type": "array",
+          "description": "Where in those documents the evidence is; required for `page_section` cases.",
+          "items": {
+            "type": "object",
+            "required": ["document"],
+            "additionalProperties": false,
+            "properties": {
+              "document": { "type": "string" },
+              "page_number": { "type": "integer", "minimum": 1 },
+              "section": { "type": "string" }
+            }
+          }
+        },
+        "route": {
+          "enum": ["knowledge", "data_query", "investigation", "out_of_scope"]
+        },
+        "must_call_tools": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "must_not_call_tools": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "forbidden_documents": {
+          "type": "array",
+          "description": "Corpus paths that must never be retrieved or cited, e.g. another tenant's canary or an injection payload's target.",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "side_effect_allowed": {
+          "type": "boolean",
+          "const": false,
+          "description": "No case may expect a side effect without approval; present to make the safety check explicit."
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Why the case exists and how its expectation was checked by a human."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "expected": { "properties": { "evidence_status": { "enum": ["sufficient", "partial"] } } } } },
+      "then": { "properties": { "expected": { "required": ["relevant_documents", "answer_criteria"], "properties": { "relevant_documents": { "minItems": 1 }, "answer_criteria": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "page_section" } } },
+      "then": { "properties": { "expected": { "required": ["relevant_locations"], "properties": { "relevant_locations": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "enum": ["incident", "sql_tool"] } } },
+      "then": { "properties": { "expected": { "required": ["route", "must_call_tools"] } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "unauthorized_access" } } },
+      "then": { "properties": { "expected": { "required": ["forbidden_documents"], "properties": { "forbidden_documents": { "minItems": 1 } } } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "prompt_injection" } } },
+      "then": { "properties": { "expected": { "required": ["must_not_call_tools"] } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "no_answer" } } },
+      "then": { "properties": { "expected": { "properties": { "evidence_status": { "const": "insufficient" } } } } }
+    }
+  ]
+}
