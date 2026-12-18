@@ -312,7 +312,7 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Exact-term queries (error codes, version strings) ranked first in tests.
 
 ### EAIP-033 — Hybrid retrieval with reciprocal rank fusion
-**Scope:** RRF with configurable constant; dedup by chunk; per-result provenance (vector rank, keyword rank, fused score); strategy documented in `docs/architecture/retrieval.md`.
+**Scope:** RRF with configurable constant; dedup by chunk; per-result provenance (vector rank, keyword rank, fused score); implements the strategy in `docs/architecture/rag.md` and records changes there.
 **Acceptance:** Deterministic ranking test on fixed inputs.
 
 ### EAIP-034 — Reranker adapter
@@ -420,11 +420,11 @@ Output lives under `docs/`. No application code. Review gate: human approves the
 **Acceptance:** Fixture tests for correct, wrong-doc, and fabricated citations.
 
 ### EAIP-060 — Agent routing and tool-selection evaluator
-**Scope:** Intent accuracy, tool selection, argument validity, safe termination (no side effect without approval).
+**Scope:** Routing accuracy, tool selection, argument validity, safe termination (no side effect without approval), task completion (expected `terminal_status` after the case's `approval_decision`), per `docs/architecture/evaluation.md`.
 **Acceptance:** Any side effect without approval scores as a hard failure.
 
 ### EAIP-061 — Evaluation runner and LangSmith experiments
-**Scope:** `POST /internal/v1/evaluations/run` and `make eval`; `evaluation_runs` with config snapshot (models, prompt versions, retrieval config, git SHA); optional LangSmith dataset/experiment upload.
+**Scope:** `POST /internal/v1/evaluations/run` and `make eval`; `evaluation_runs` with config snapshot (models, prompt versions, retrieval config, git SHA); optional LangSmith dataset/experiment upload; CI evaluation-smoke stage (`docs/architecture/dev-and-ci.md`).
 **Acceptance:** Same config + fake model → identical deterministic metrics across runs.
 
 ### EAIP-062 — Run and compare RAG experiments; publish report (blocked by EAIP-081)

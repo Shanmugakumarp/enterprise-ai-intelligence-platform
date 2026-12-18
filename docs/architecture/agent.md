@@ -4,25 +4,26 @@ The LangGraph workflow behind Agent Studio, the Incident Copilot, and chat, refi
 
 ## State
 
-One typed model (Pydantic) per run, persisted by the checkpointer ([ADR-0009](../adr/0009-langgraph-checkpointer.md)) on thread `conversation_id`.
+One typed model (Pydantic) per run, persisted by the checkpointer ([ADR-0009](../adr/0009-langgraph-checkpointer.md)) on thread `conversation_id`. A conversation holds several runs, so every field marked **run** is reset to its empty value in the input of each new run; only **thread** fields carry over.
 
-| Field | Type | Set by | Notes |
-|---|---|---|---|
-| `context` | `TrustedContext` (tenant, actor, roles, correlation ID) | `validate_context`, from the internal token | Read-only for every other node; never derived from request text |
-| `run_id`, `conversation_id` | UUID | Run start | `conversation_id` is the thread ID |
-| `user_request` | string (≤ 4,000) | Run start | |
-| `history` | last 10 messages of the conversation | Run start | Bounded; used to interpret follow-ups |
-| `intent` | `knowledge` \| `data_query` \| `investigation` \| `out_of_scope` | `route` | |
-| `action_requested` | boolean | `route` | The request asks for a side effect |
-| `authorized_scope` | collection and document filters | `validate_context` | Narrowing only; tenant comes from `context` |
-| `retrieved` | up to 20 chunk refs (IDs, scores, ranks, text) | `rag` | Text is needed for generation; it inherits checkpoint retention |
-| `tool_results` | list of `{tool, call_id, status, output_summary, audit_id}` | tool nodes | Output summaries are bounded (see tool policy) |
-| `evidence` | list of `EvidenceItem` (`docs/api/shared.yaml`) | `rag`, `data_query` | Every claim in the result points here |
-| `draft` | `Answer` or `Investigation` | `rag`, `synthesize` | Validated against its schema before leaving the node |
-| `action_proposal` | `ActionProposal` with `payload_hash` | `propose_action` | |
-| `approval` | `{approval_id, decision, payload_hash}` | resume input | Never set by a node |
-| `errors` | list of `{node, code, retryable}` | any node | |
-| `attempts` | node → count | any node | Bounds retries |
+| Field | Scope | Type | Set by | Notes |
+|---|---|---|---|---|
+| `context` | run | `TrustedContext` (tenant, actor, roles, correlation ID) | `validate_context`, from the internal token | Read-only for every other node; never derived from request text |
+| `conversation_id` | thread | UUID | First run | The thread ID |
+| `run_id` | run | UUID | Run start | |
+| `user_request` | run | string (≤ 4,000) | Run start | |
+| `history` | run | last 10 messages of the conversation | `validate_context` | Bounded; read from `messages`, so it includes earlier runs' results |
+| `route` | run | `Route` ([`common.schema.json`](../../schemas/common.schema.json); §10.2 calls it `intent`) | `router` | Persisted as `agent_runs.route` |
+| `action_requested` | run | boolean | `router` | The request asks for a side effect |
+| `authorized_scope` | run | collection and document filters | `validate_context` | Narrowing only; tenant comes from `context` |
+| `retrieved` | run | up to 20 chunk refs (IDs, scores, ranks, text) | `rag` | Text is needed for generation; it inherits checkpoint retention |
+| `tool_results` | run | list of `{tool, call_id, status, output_summary, audit_id}` | tool nodes | Output summaries are bounded (see tool policy) |
+| `evidence` | run | list of `EvidenceItem` (`docs/api/shared.yaml`) | `rag`, `data_query` | Every claim in the result points here |
+| `draft` | run | `Answer` or `Investigation` | `rag`, `synthesize` | Validated against its schema before leaving the node |
+| `action_proposal` | run | `ActionProposal` with `payload_hash` | `propose_action` | |
+| `approval` | run | `{approval_id, decision, payload_hash}` | resume input | Never set by a node |
+| `errors` | run | list of `{node, code, retryable}` | any node | |
+| `attempts` | run | node → count | any node | Bounds retries |
 
 Never in state: tokens, secrets, connection strings, other tenants' data.
 
@@ -31,11 +32,12 @@ Never in state: tokens, secrets, connection strings, other tenants' data.
 ```mermaid
 flowchart TD
     start([Run request]) --> validate[validate_context]
-    validate --> route[route]
-    route -->|knowledge| rag[rag]
-    route -->|data_query| dq[data_query]
-    route -->|investigation| inv[investigate]
-    route -->|out_of_scope or missing role| respond
+    validate --> router[router]
+    router -->|knowledge| rag[rag]
+    router -->|data_query| dq[data_query]
+    router -->|investigation| inv[investigate]
+    router -->|action| propose[propose_action]
+    router -->|out_of_scope or missing role| respond
     inv -->|retrieve| rag
     inv -->|query| dq
     rag -->|knowledge path| check{action_requested?}
@@ -43,7 +45,7 @@ flowchart TD
     dq --> synth
     synth --> check
     check -->|no| respond[respond]
-    check -->|yes| propose[propose_action]
+    check -->|yes| propose
     propose --> wait[[await_approval: interrupt]]
     wait -->|rejected| record[record_outcome]
     wait -->|approved| exec[execute_sandbox]
@@ -54,13 +56,13 @@ flowchart TD
 
 | Node | Does | Model call |
 |---|---|---|
-| `validate_context` | Checks the conversation belongs to the token's tenant and actor; loads `history` | No |
-| `route` | Classifies `intent` and `action_requested` with structured output; sends the run to `respond` with a permission explanation when the intent needs `analyst` and the actor lacks it | Yes |
+| `validate_context` | Checks the conversation belongs to the token's tenant and actor; resets run fields; loads `history` | No |
+| `router` | Sets `route` and `action_requested` with structured output. A request that only asks for a side effect ("roll it back") is `action`; a question that also asks for one keeps its information route with `action_requested`. Sends the run to `respond` with a permission explanation when the route needs `analyst` and the actor lacks it | Yes |
 | `rag` | Retrieval and the answer flow in [rag.md](rag.md#answering); in an investigation, retrieval only | Knowledge path only |
-| `data_query` | Generates SQL from the allowlisted schema description, runs `sql_query`, explains the result | Yes |
+| `data_query` | Generates SQL from the allowlisted schema description and runs `sql_query` | Yes |
 | `investigate` | Extracts service, time range, and incident context (missing ones become gaps), then runs `rag` (retrieval) and `data_query` | Yes |
-| `synthesize` | Builds an `Investigation`, or an `Answer` for data questions; rejects observations without an evidence reference | Yes |
-| `propose_action` | Calls `propose_action` to build the proposal and its hash | Yes |
+| `synthesize` | Builds an `Investigation`, or for data questions an `Answer` whose citations are query-result citations of the run's audited `sql_query` calls; rejects observations without an evidence reference | Yes |
+| `propose_action` | Calls the `propose_action` tool to build the proposal and its hash, filling target and parameters from the request and `history` | Yes |
 | `await_approval` | `interrupt()` with the proposal; the run's status becomes `waiting_for_approval` | No |
 | `execute_sandbox` | Verifies the approval (below) and calls the sandbox action | No |
 | `record_outcome` | Writes the run's final status; audit rows come from the tools | No |

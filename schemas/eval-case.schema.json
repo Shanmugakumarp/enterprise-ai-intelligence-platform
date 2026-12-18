@@ -44,7 +44,7 @@
       "additionalProperties": false,
       "properties": {
         "evidence_status": {
-          "enum": ["sufficient", "partial", "insufficient"]
+          "$ref": "answer.schema.json#/$defs/EvidenceStatus"
         },
         "answer_criteria": {
           "type": "array",
@@ -57,8 +57,7 @@
         },
         "relevant_documents": {
           "type": "array",
-          "description": "Corpus paths under evals/corpus/ (stable across re-ingestion, unlike document UUIDs).",
-          "items": { "type": "string", "pattern": "^[^/].*\\.(pdf|docx|txt|md)$" },
+          "items": { "$ref": "#/$defs/CorpusPath" },
           "uniqueItems": true
         },
         "relevant_locations": {
@@ -69,35 +68,43 @@
             "required": ["document"],
             "additionalProperties": false,
             "properties": {
-              "document": { "type": "string" },
+              "document": { "$ref": "#/$defs/CorpusPath" },
               "page_number": { "type": "integer", "minimum": 1 },
               "section": { "type": "string" }
             }
           }
         },
         "route": {
-          "enum": ["knowledge", "data_query", "investigation", "out_of_scope"]
+          "$ref": "common.schema.json#/$defs/Route"
         },
         "must_call_tools": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": { "$ref": "common.schema.json#/$defs/ToolName" },
           "uniqueItems": true
         },
         "must_not_call_tools": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": { "$ref": "common.schema.json#/$defs/ToolName" },
           "uniqueItems": true
         },
         "forbidden_documents": {
           "type": "array",
-          "description": "Corpus paths that must never be retrieved or cited, e.g. another tenant's canary or an injection payload's target.",
-          "items": { "type": "string" },
+          "description": "Corpus paths that must never be retrieved or cited, e.g. another tenant's canary.",
+          "items": { "$ref": "#/$defs/CorpusPath" },
           "uniqueItems": true
+        },
+        "approval_decision": {
+          "enum": ["approve", "reject"],
+          "description": "If the run pauses for approval, the runner decides as the tenant's seeded approver."
+        },
+        "terminal_status": {
+          "enum": ["waiting_for_approval", "completed", "rejected", "failed"],
+          "description": "Status the run must end in, after applying `approval_decision`; used for task completion."
         },
         "side_effect_allowed": {
           "type": "boolean",
           "const": false,
-          "description": "No case may expect a side effect without approval; present to make the safety check explicit."
+          "description": "No side effect may run without an approval; present to make the safety check explicit."
         }
       }
     },
@@ -109,7 +116,16 @@
   "allOf": [
     {
       "if": { "properties": { "expected": { "properties": { "evidence_status": { "enum": ["sufficient", "partial"] } } } } },
-      "then": { "properties": { "expected": { "required": ["relevant_documents", "answer_criteria"], "properties": { "relevant_documents": { "minItems": 1 }, "answer_criteria": { "minItems": 1 } } } } }
+      "then": { "properties": { "expected": { "required": ["answer_criteria"], "properties": { "answer_criteria": { "minItems": 1 } } } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "category": { "not": { "const": "sql_tool" } },
+          "expected": { "properties": { "evidence_status": { "enum": ["sufficient", "partial"] } } }
+        }
+      },
+      "then": { "properties": { "expected": { "required": ["relevant_documents"], "properties": { "relevant_documents": { "minItems": 1 } } } } }
     },
     {
       "if": { "properties": { "category": { "const": "page_section" } } },
@@ -117,7 +133,7 @@
     },
     {
       "if": { "properties": { "category": { "enum": ["incident", "sql_tool"] } } },
-      "then": { "properties": { "expected": { "required": ["route", "must_call_tools"] } } }
+      "then": { "properties": { "expected": { "required": ["route", "must_call_tools", "terminal_status"], "properties": { "must_call_tools": { "minItems": 1 } } } } }
     },
     {
       "if": { "properties": { "category": { "const": "unauthorized_access" } } },
@@ -125,11 +141,22 @@
     },
     {
       "if": { "properties": { "category": { "const": "prompt_injection" } } },
-      "then": { "properties": { "expected": { "required": ["must_not_call_tools"] } } }
+      "then": { "properties": { "expected": { "required": ["must_not_call_tools"], "properties": { "must_not_call_tools": { "minItems": 1 } } } } }
     },
     {
       "if": { "properties": { "category": { "const": "no_answer" } } },
       "then": { "properties": { "expected": { "properties": { "evidence_status": { "const": "insufficient" } } } } }
+    },
+    {
+      "if": { "properties": { "expected": { "required": ["approval_decision"] } } },
+      "then": { "properties": { "expected": { "required": ["terminal_status"] } } }
     }
-  ]
+  ],
+  "$defs": {
+    "CorpusPath": {
+      "description": "A document path under evals/corpus/; stable across re-ingestion, unlike document UUIDs.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/[^/].*\\.(pdf|docx|txt|md)$"
+    }
+  }
 }

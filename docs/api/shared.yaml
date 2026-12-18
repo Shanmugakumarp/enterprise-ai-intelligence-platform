@@ -258,13 +258,12 @@ components:
           type: [string, 'null']
           description: The delimited context string, present when `include_context` was true.
 
+    # Single source: schemas/common.schema.json.
     Route:
-      type: string
-      enum: [knowledge, data_query, investigation, out_of_scope]
+      $ref: '../../schemas/common.schema.json#/$defs/Route'
 
     RunStatus:
-      type: string
-      enum: [running, waiting_for_approval, completed, rejected, failed]
+      $ref: '../../schemas/common.schema.json#/$defs/RunStatus'
 
     RunStep:
       type: object
@@ -275,10 +274,12 @@ components:
           minimum: 0
         node:
           type: string
-          description: Graph node name, e.g. `router`, `retrieve`, `sql_query`.
+          description: Graph node name (docs/architecture/agent.md), e.g. `router`, `rag`, `data_query`.
         tool:
-          type: [string, 'null']
-          description: Allowlisted tool name when the step called a tool.
+          oneOf:
+            - $ref: '../../schemas/common.schema.json#/$defs/ToolName'
+            - type: 'null'
+          description: Registered tool name when the step called a tool.
         input_summary:
           type: [object, 'null']
           description: Bounded, redacted tool input. Omitted when the caller's role may not see it.

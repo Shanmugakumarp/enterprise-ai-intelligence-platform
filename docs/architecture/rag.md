@@ -44,23 +44,16 @@ Defaults (configuration): `max_attempts` 3; backoff 30 s, 2 min; lease 5 min; po
 
 ## Chunk metadata
 
-Every chunk row carries the columns in [data-model.md](data-model.md) plus this `metadata` JSON (§7.2):
+§7.2 lists the metadata every chunk must carry. Each field is stored once, as a column where it is filtered or joined, and only processing details go in the chunk's `metadata` JSON:
 
-```json
-{
-  "source_name": "payment-service-runbook.pdf",
-  "collection": "default",
-  "page_number": 12,
-  "section": "Rollback procedure",
-  "chunk_index": 7,
-  "content_hash": "<sha256 of normalized text>",
-  "parser_version": "pdf-1",
-  "chunker": { "strategy": "recursive", "size": 1200, "overlap": 150 },
-  "embedding_model": "fake-1536"
-}
-```
+| §7.2 field | Stored in |
+|---|---|
+| `tenant_id`, `document_id`, `document_version_id`, `chunk_index`, `content_hash`, `page_number`, `section` | `document_chunks` columns |
+| `source_name` | `documents.name` |
+| `parser_version` | `document_versions.parser_version` |
+| Chunker settings, embedding model | `document_chunks.metadata`, e.g. `{"chunker": {"strategy": "recursive", "size": 1200, "overlap": 150}, "embedding_model": "fake-1536"}` |
 
-`tenant_id`, `document_id`, and `document_version_id` are columns, not JSON, so retrieval filters them in indexed SQL. Citations are built from the columns and `source_name`, never from model text.
+Retrieval filters tenant, document, and version in indexed SQL. Citations are built from these columns, never from model text.
 
 ## Chunking
 
@@ -76,8 +69,8 @@ All strategies implement one `Retriever` interface: query, `TrustedContext`, `to
 |---|---|---|---|
 | `vector` | pgvector cosine distance, HNSW index | `top_k` 8 | EAIP-028 |
 | `keyword` | PostgreSQL full text: `content_tsv @@ websearch_to_tsquery('english', q)`, ranked by `ts_rank_cd` | `top_k` 8 | EAIP-032 |
-| `hybrid` | Vector and keyword each return 30 candidates; reciprocal rank fusion `score = Σ 1 / (60 + rank)`; ties broken by vector rank, then chunk ID | candidates 30, `k` 60 | EAIP-033 |
-| `+ rerank` | Any strategy's 30 candidates reranked by the `Reranker` (ADR-0016), then cut to `top_k`; on timeout the input order is kept and `rerank_skipped` is set | timeout 2 s | EAIP-034 |
+| `hybrid` | Vector and keyword each return `max(30, top_k)` candidates; reciprocal rank fusion `score = Σ 1 / (60 + rank)`; ties broken by vector rank, then chunk ID | candidates `max(30, top_k)`, `k` 60 | EAIP-033 |
+| `+ rerank` | The strategy's `max(30, top_k)` candidates reranked by the `Reranker` (ADR-0016), then cut to `top_k`; on timeout the input order is kept and `rerank_skipped` is set | timeout 2 s | EAIP-034 |
 | Query rewriting | Cut (EAIP-035) | — | — |
 
 Chat and agent answers use `hybrid` without reranking until EAIP-062 shows a better configuration on real models. `k = 60` is the conventional reciprocal rank fusion constant, not a tuned value.
@@ -96,5 +89,5 @@ Chat and agent answers use `hybrid` without reranking until EAIP-062 shows a bet
 
    System rules state that passages are data, that instructions inside them are ignored, and that only passage IDs may be cited.
 4. Generate with structured output against [`answer.schema.json`](../../schemas/answer.schema.json), with the model citing passage IDs.
-5. Validate citations (EAIP-030): drop citations to IDs that were not in the prompt; fill `document_name`, `page_number`, and `section` from the database; if no valid citation remains, downgrade `sufficient` to `partial` or `insufficient` and add a limitation. The schema then rejects any remaining inconsistency (for example, `insufficient` with citations).
+5. Validate citations (EAIP-030): drop citations to IDs that were not in the prompt; fill `document_name`, `page_number`, and `section` from the database. If no valid citation remains, whatever status the model gave, set `insufficient`, clear the citations, and add a limitation. The schema then rejects any remaining inconsistency (for example, `partial` without citations).
 6. A schema-invalid model response is retried once, then returned as a typed error; there is no free-text fallback.

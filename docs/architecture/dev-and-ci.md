@@ -38,7 +38,7 @@ All stages run on every pull request and on `main`; a failure blocks the merge o
 | 1. Static | gitleaks; Spectral on `docs/api/`; every `evals/datasets/*.jsonl` line against `schemas/eval-case.schema.json`; per service: format check, lint, type check | Nothing running |
 | 2. Unit | Per service, with fake models and LangSmith off | Nothing running |
 | 3. Integration | PostgreSQL service container; `dbmate up`, then `down` and `up` of the latest migration; checkpointer setup; seed; integration and security tests; contract tests against `docs/api/` | Stage 1 |
-| 4. Evaluation smoke | `make eval` on the dataset with fake models; checks the pipeline runs and the safety and isolation metrics pass; quality numbers are not reported | Stage 3 |
+| 4. Evaluation smoke | `make eval` on the dataset with fake models; checks the pipeline runs and the safety, isolation, and task-completion metrics pass; quality numbers are not reported. Added by EAIP-061 | Stage 3 |
 | 5. Images | Build service images (from EAIP-073) | Stage 3 |
 
 Installs are locked: `uv sync --locked`, `npm ci`. Real-model evaluation (EAIP-062) runs manually, never in CI.

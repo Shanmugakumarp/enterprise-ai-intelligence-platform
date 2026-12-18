@@ -15,7 +15,13 @@
     },
     "citations": {
       "type": "array",
-      "items": { "$ref": "#/$defs/Citation" }
+      "description": "Document citations for knowledge answers; query-result citations for answers from the SQL tool.",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/Citation" },
+          { "$ref": "#/$defs/QueryCitation" }
+        ]
+      }
     },
     "limitations": {
       "type": "array",
@@ -47,7 +53,7 @@
       "enum": ["sufficient", "partial", "insufficient"]
     },
     "Citation": {
-      "description": "Always built from a retrieved chunk's stored metadata, never from model text.",
+      "description": "A document citation, always built from a retrieved chunk's stored metadata, never from model text.",
       "type": "object",
       "required": ["document_id", "document_name", "chunk_id"],
       "properties": {
@@ -56,6 +62,17 @@
         "page_number": { "type": ["integer", "null"], "minimum": 1 },
         "section": { "type": ["string", "null"] },
         "chunk_id": { "type": "string", "format": "uuid" }
+      }
+    },
+    "QueryCitation": {
+      "description": "A citation of an audited `sql_query` tool call made in the same run.",
+      "type": "object",
+      "required": ["kind", "audit_id", "row_count"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "query_result" },
+        "audit_id": { "type": "string", "format": "uuid" },
+        "row_count": { "type": "integer", "minimum": 0 }
       }
     }
   }

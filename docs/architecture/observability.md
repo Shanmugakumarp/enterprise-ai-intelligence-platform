@@ -9,7 +9,7 @@ Every trace carries `run_id`, `conversation_id`, `correlation_id`, a SHA-256 of 
 | Step | Recorded | Not recorded |
 |---|---|---|
 | Request | Run and graph IDs, entry point (chat or agent run), request length and hash | Request text |
-| `route` | Chosen intent, `action_requested`, model name, latency, token counts | Model reasoning text |
+| `router` | Chosen `route`, `action_requested`, model name, latency, token counts | Model reasoning text |
 | Retrieval | Strategy, `top_k`, filters (collection names, document count), candidate counts, chunk IDs with scores and per-stage ranks, `rerank_skipped`, latency | Chunk text, query text |
 | Model calls | Provider, model, prompt template and version, input and output token counts, latency, cost when the provider reports it, schema-retry count | Prompt and completion text |
 | Tools | Tool name, `call_id`, input field names and sizes, SQL statement hash and validation outcome, row count, truncation flag, `audit_id`, latency, error code | Tool input values and result rows |
