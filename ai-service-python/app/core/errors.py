@@ -4,7 +4,6 @@ Bodies carry a stable `code` and the request's `correlation_id`; they never carr
 text, stack traces, or request input.
 """
 
-import re
 from collections.abc import Mapping
 from http import HTTPStatus
 
@@ -21,24 +20,22 @@ PROBLEM_TYPE = (
 )
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
-# Catalogue codes for statuses that have one code; others derive from the status phrase.
+# Catalogue codes (docs/api/README.md) for statuses with a single code. A status missing here
+# raises KeyError, which surfaces as `500 internal_error`: an error response never carries a
+# code outside the catalogue. Statuses with several codes (409, 422) need an explicit code
+# when a feature first returns them.
 _CODES = {
     400: "validation_failed",
     401: "unauthenticated",
     403: "forbidden",
     404: "not_found",
+    405: "method_not_allowed",
     413: "payload_too_large",
     415: "unsupported_media_type",
     500: "internal_error",
     503: "upstream_unavailable",
     504: "upstream_timeout",
 }
-
-
-def _code_for(status: int) -> str:
-    if status in _CODES:
-        return _CODES[status]
-    return re.sub(r"[^a-z]+", "_", HTTPStatus(status).phrase.lower()).strip("_")
 
 
 def problem_response(
@@ -55,7 +52,7 @@ def problem_response(
         "type": PROBLEM_TYPE,
         "title": HTTPStatus(status).phrase,
         "status": status,
-        "code": _code_for(status),
+        "code": _CODES[status],
         "correlation_id": correlation_id,
     }
     if detail is not None:

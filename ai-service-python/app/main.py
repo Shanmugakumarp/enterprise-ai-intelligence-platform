@@ -6,12 +6,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api import health
-from app.api.health import ReadinessCheck
 from app.core.config import Settings
 from app.core.correlation import CorrelationIdMiddleware
 from app.core.errors import install_error_handlers
 from app.core.logs import configure_logging
 from app.core.request_log import RequestLogMiddleware
+from app.domain.readiness import ReadinessCheck
 from app.infrastructure.database import database_check, open_pool
 
 

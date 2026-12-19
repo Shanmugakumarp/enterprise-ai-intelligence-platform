@@ -2,7 +2,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,10 @@ def app(app: FastAPI) -> FastAPI:
     @app.get("/test/boom")
     async def boom() -> None:
         raise RuntimeError("password=hunter2 leaked in an exception message")
+
+    @app.get("/test/conflict")
+    async def conflict() -> None:
+        raise HTTPException(status_code=409)
 
     return app
 
@@ -83,3 +87,11 @@ def test_unhandled_error_is_500_internal_error_without_details(client: TestClien
     assert "detail" not in body
     assert "hunter2" not in response.text
     assert "RuntimeError" not in response.text
+
+
+def test_status_without_a_catalogue_code_never_emits_an_uncatalogued_code(
+    client: TestClient,
+) -> None:
+    response = client.get("/test/conflict")
+
+    assert_problem(response, 500, "internal_error")

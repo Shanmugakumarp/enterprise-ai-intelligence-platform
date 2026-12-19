@@ -4,15 +4,14 @@ Probes answer with the `Probe` body, never problem details, including on 503.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-ReadinessCheck = Callable[[], Awaitable[bool]]
-"""Returns whether one dependency is usable. Must bound its own run time and not raise."""
+from app.domain.readiness import ReadinessCheck
 
 router = APIRouter(prefix="/health", tags=["health"])
 

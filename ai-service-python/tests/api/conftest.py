@@ -1,4 +1,4 @@
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 
 import pytest
 from fastapi import FastAPI
@@ -6,9 +6,8 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.core.config import Settings
+from app.domain.readiness import ReadinessCheck
 from app.main import create_app
-
-ReadinessCheck = Callable[[], Awaitable[bool]]
 
 
 def make_settings() -> Settings:

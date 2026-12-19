@@ -5,8 +5,8 @@ import logging
 
 from psycopg_pool import AsyncConnectionPool
 
-from app.api.health import ReadinessCheck
 from app.core.config import Settings
+from app.domain.readiness import ReadinessCheck
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,8 @@ def database_check(pool: AsyncConnectionPool, timeout_seconds: float) -> Readine
             async with asyncio.timeout(timeout_seconds), pool.connection() as connection:
                 await connection.execute("SELECT 1")
         except Exception as error:
-            # Type name only: driver messages can include host and user names.
+            # Usually TimeoutError while the pool cannot connect; the connection error itself
+            # is logged by the pool (`psycopg.pool` warnings) on each reconnect attempt.
             logger.warning("database readiness check failed: %s", type(error).__name__)
             return False
         return True

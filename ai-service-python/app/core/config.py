@@ -2,14 +2,18 @@
 
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from psycopg import ProgrammingError
+from psycopg.conninfo import conninfo_to_dict
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Validated settings. A missing or invalid value stops the service at startup."""
 
-    model_config = SettingsConfigDict(env_prefix="AI_", frozen=True)
+    # hide_input_in_errors: a rejected value (the database URL holds a password) never reaches
+    # the startup error message.
+    model_config = SettingsConfigDict(env_prefix="AI_", frozen=True, hide_input_in_errors=True)
 
     database_url: SecretStr
     """libpq connection string for the `eaip_ai` login user."""
@@ -19,6 +23,16 @@ class Settings(BaseSettings):
     db_pool_max_size: int = Field(default=10, ge=1, le=100)
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     """Upper bound for one readiness probe's database check."""
+
+    @field_validator("database_url")
+    @classmethod
+    def _parseable_conninfo(cls, value: SecretStr) -> SecretStr:
+        try:
+            conninfo_to_dict(value.get_secret_value())
+        except ProgrammingError:
+            # The driver's message quotes part of the string; do not chain it.
+            raise ValueError("not a valid libpq connection string or URI") from None
+        return value
 
     @model_validator(mode="after")
     def _pool_bounds(self) -> Self:
