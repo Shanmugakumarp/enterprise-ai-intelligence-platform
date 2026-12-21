@@ -2,7 +2,7 @@
 
 A portfolio application for engineering and operations teams: ingest technical documents, get answers grounded in cited evidence, compare retrieval strategies, and run a LangGraph incident-investigation agent that queries read-only operational data and waits for human approval before any action.
 
-**Status:** planning complete, implementation starting with milestone M0 (design package). Nothing below is built yet.
+**Status:** design package (M0) complete; M1 foundation in progress. Built so far: the Python AI service scaffold with health probes, structured logging, and contract error responses ([`ai-service-python/`](ai-service-python/README.md)).
 
 ## Documents
 

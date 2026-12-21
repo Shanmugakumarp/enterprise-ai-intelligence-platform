@@ -58,6 +58,7 @@ Every 4xx and 5xx response is `application/problem+json`, except the AI service'
 | `unauthenticated` | 401 | Token missing, expired, or invalid; the response does not say which check failed |
 | `forbidden` | 403 | The caller's roles do not allow the operation |
 | `not_found` | 404 | No such resource visible to the caller |
+| `method_not_allowed` | 405 | The path exists but not for this HTTP method; the `Allow` header lists the methods it takes |
 | `document_processing` | 409 | Reindex requested while the document is still processing |
 | `approval_already_decided` | 409 | Decision on an approval that is no longer pending |
 | `payload_hash_mismatch` | 409 | The approval's `payload_hash` differs from the stored proposal |
