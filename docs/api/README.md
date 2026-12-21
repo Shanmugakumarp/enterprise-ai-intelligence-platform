@@ -20,7 +20,7 @@ The ruleset is [`/.spectral.yaml`](../../.spectral.yaml): Spectral's OpenAPI rul
 | `BUILD_SPEC.md` §8.3 rule | Mechanism |
 |---|---|
 | Use versioned routes | Paths start with `/api/v1` or `/internal/v1`. See [Versioning](#versioning). |
-| Validate request and response contracts | Request bodies are validated at the controller boundary against these schemas (NestJS DTOs, FastAPI/Pydantic models) and rejected with `validation_failed`. Responses are checked against the OpenAPI files in contract tests (EAIP-014 onwards). |
+| Validate request and response contracts | Request bodies are validated at the controller boundary against these schemas (Zod schemas through Nest's `StandardSchemaValidationPipe`, [ADR-0021](../adr/0021-node-request-validation.md); FastAPI/Pydantic models) and rejected with `validation_failed`. Responses are checked against the OpenAPI files in contract tests (EAIP-014 onwards). |
 | Consistent error objects with correlation IDs | Every error is an RFC 9457 `application/problem+json` body with `code` and `correlation_id`. See [Errors](#errors). |
 | Pagination for list endpoints | Every list endpoint takes `limit` and `cursor` and returns `items` plus `next_cursor`. See [Pagination](#pagination). |
 | Idempotency keys for retryable operations | `Idempotency-Key` header, required on uploads, reindex, and approval decisions. See [Idempotency](#idempotency). |

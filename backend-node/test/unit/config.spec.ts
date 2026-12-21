@@ -1,6 +1,8 @@
+import { inspect } from 'node:util';
+
 import { describe, expect, it } from 'vitest';
 
-import { ConfigError, loadConfig } from '../../src/shared/config.js';
+import { ConfigError, loadConfig, Secret } from '../../src/shared/config.js';
 
 const SECRET_URL = 'postgresql://eaip_api:s3cr3t-pa55@db.internal:5432/eaip';
 
@@ -26,12 +28,25 @@ describe('loadConfig', () => {
     expect(config).toEqual({
       port: 3000,
       logLevel: 'info',
-      databaseUrl: SECRET_URL,
+      databaseUrl: expect.any(Secret),
       dbPoolMaxSize: 10,
       aiServiceUrl: new URL('http://ai:8000'),
       healthCheckTimeoutMs: 2000,
       jsonBodyLimitBytes: 1_048_576,
     });
+    expect(config.databaseUrl.reveal()).toBe(SECRET_URL);
+  });
+
+  it('keeps the database URL out of serialised, inspected, and stringified config', () => {
+    const config = loadConfig(validEnv);
+
+    for (const rendered of [
+      JSON.stringify(config),
+      inspect(config, { depth: Infinity }),
+      String(config.databaseUrl),
+    ]) {
+      expect(rendered).not.toContain('s3cr3t-pa55');
+    }
   });
 
   it('names a missing required variable', () => {

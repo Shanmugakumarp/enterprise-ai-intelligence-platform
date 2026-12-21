@@ -4,6 +4,8 @@
  * A missing or invalid value stops the service before it accepts requests. Error messages name
  * the variable and the rule it broke, never the value: `API_DATABASE_URL` carries a password.
  */
+import { inspect } from 'node:util';
+
 import { z } from 'zod';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
@@ -12,11 +14,39 @@ export type LogLevelName = (typeof LOG_LEVELS)[number];
 /** Nest injection token for the loaded `AppConfig`. */
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
+/**
+ * A secret string that renders as `[REDACTED]` in JSON, `util.inspect` (and so Nest's logger),
+ * and string conversion. Only `reveal()` returns the value; call it where the value is used.
+ */
+export class Secret {
+  readonly #value: string;
+
+  constructor(value: string) {
+    this.#value = value;
+  }
+
+  reveal(): string {
+    return this.#value;
+  }
+
+  toJSON(): string {
+    return '[REDACTED]';
+  }
+
+  toString(): string {
+    return '[REDACTED]';
+  }
+
+  [inspect.custom](): string {
+    return 'Secret([REDACTED])';
+  }
+}
+
 export interface AppConfig {
   readonly port: number;
   readonly logLevel: LogLevelName;
-  /** postgres:// URL for the `eaip_api` login user. Secret. */
-  readonly databaseUrl: string;
+  /** postgres:// URL for the `eaip_api` login user. */
+  readonly databaseUrl: Secret;
   readonly dbPoolMaxSize: number;
   /** Base URL of the Python AI service (internal network). */
   readonly aiServiceUrl: URL;
@@ -40,17 +70,12 @@ export class ConfigError extends Error {
 const REQUIRED = { error: 'is required' };
 
 function integer(defaultValue: number, min: number, max: number) {
+  const rule = { error: `must be an integer between ${min} and ${max}` };
   return z
     .string(REQUIRED)
-    .regex(/^\d+$/, { error: `must be an integer between ${min} and ${max}` })
+    .regex(/^\d+$/, rule)
     .transform(Number)
-    .pipe(
-      z
-        .number()
-        .int()
-        .min(min, { error: `must be an integer between ${min} and ${max}` })
-        .max(max, { error: `must be an integer between ${min} and ${max}` }),
-    )
+    .pipe(z.number().int().min(min, rule).max(max, rule))
     .default(defaultValue);
 }
 
@@ -89,7 +114,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   return {
     port: values.API_PORT,
     logLevel: values.API_LOG_LEVEL,
-    databaseUrl: values.API_DATABASE_URL,
+    databaseUrl: new Secret(values.API_DATABASE_URL),
     dbPoolMaxSize: values.API_DB_POOL_MAX_SIZE,
     aiServiceUrl: new URL(values.API_AI_SERVICE_URL),
     healthCheckTimeoutMs: values.API_HEALTH_CHECK_TIMEOUT_MS,

@@ -2,7 +2,7 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { Pool, type QueryConfig } from 'pg';
 
-import type { HealthCheck } from '../app/health.js';
+import type { HealthCheck } from './health-check.js';
 import { APP_CONFIG, type AppConfig } from './config.js';
 
 @Injectable()
@@ -14,9 +14,8 @@ export class Database implements OnApplicationShutdown {
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
     this.pool = new Pool({
-      connectionString: config.databaseUrl,
+      connectionString: config.databaseUrl.reveal(),
       max: config.dbPoolMaxSize,
-      connectionTimeoutMillis: config.healthCheckTimeoutMs,
     });
     // An idle client losing its connection emits 'error' on the pool; unhandled, it would
     // crash the process. The pool drops that client and connects a new one when needed.
@@ -30,8 +29,11 @@ export class Database implements OnApplicationShutdown {
     });
   }
 
-  /** `SELECT 1`, bounded by the health-check timeout for both connecting and the query. */
-  readonly healthCheck: HealthCheck = async () => {
+  /**
+   * `SELECT 1`. The caller stops waiting when `signal` aborts; a connection that arrives after
+   * that goes straight back to the pool, and the query itself is bounded by the same timeout.
+   */
+  readonly healthCheck: HealthCheck = async (signal) => {
     // pg reads a per-query `query_timeout` (lib/client.js); @types/pg declares it only on the
     // client config, where it would apply to every query.
     const query: QueryConfig & { query_timeout: number } = {
@@ -39,6 +41,10 @@ export class Database implements OnApplicationShutdown {
       query_timeout: this.config.healthCheckTimeoutMs,
     };
     const client = await this.pool.connect();
+    if (signal.aborted) {
+      client.release();
+      return false;
+    }
     try {
       await client.query(query);
     } catch (error) {

@@ -7,17 +7,27 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../../src/app/app.module.js';
 import { createApp } from '../../src/app/create-app.js';
-import { testConfig } from '../http/app.js';
+import { SENT_ID, testConfig } from '../http/app.js';
+
+interface FakeAiService {
+  url: string;
+  server: Server;
+  /** `X-Correlation-Id` of every request received. */
+  correlationIds: (string | undefined)[];
+}
 
 /** A stand-in AI service answering `/health/ready` with `status`, or never when null. */
-async function fakeAiService(status: number | null): Promise<{ url: string; server: Server }> {
+async function fakeAiService(status: number | null): Promise<FakeAiService> {
+  const correlationIds: (string | undefined)[] = [];
   const server = createServer((req, res) => {
+    const header = req.headers['x-correlation-id'];
+    correlationIds.push(Array.isArray(header) ? header.join(',') : header);
     if (status === null) return;
     res.writeHead(req.url === '/health/ready' ? status : 404).end();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, server };
+  return { url: `http://127.0.0.1:${port}`, server, correlationIds };
 }
 
 describe('GET /api/v1/health with the real dependency checks', () => {
@@ -32,11 +42,12 @@ describe('GET /api/v1/health with the real dependency checks', () => {
     aiService = undefined;
   });
 
-  async function getHealth(env: Record<string, string>) {
+  async function getHealth(env: Record<string, string>, correlationId?: string) {
     const config = testConfig({ API_HEALTH_CHECK_TIMEOUT_MS: '500', ...env });
     app = await createApp(config, AppModule.forRoot(config));
     await app.init();
-    return request(app.getHttpServer()).get('/api/v1/health');
+    const call = request(app.getHttpServer()).get('/api/v1/health');
+    return correlationId === undefined ? call : call.set('X-Correlation-Id', correlationId);
   }
 
   it('reports both dependencies down when nothing listens on their ports', async () => {
@@ -55,6 +66,15 @@ describe('GET /api/v1/health with the real dependency checks', () => {
     const response = await getHealth({ API_AI_SERVICE_URL: fake.url });
 
     expect(response.body).toMatchObject({ components: { ai_service: 'up' } });
+  });
+
+  it("forwards the request's correlation ID to the AI service", async () => {
+    const fake = await fakeAiService(200);
+    aiService = fake.server;
+
+    await getHealth({ API_AI_SERVICE_URL: fake.url }, SENT_ID);
+
+    expect(fake.correlationIds).toEqual([SENT_ID]);
   });
 
   it('reports the AI service down when its readiness probe answers 503', async () => {

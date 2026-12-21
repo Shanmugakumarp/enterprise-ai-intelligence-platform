@@ -14,7 +14,7 @@ Node.js release schedule on 2026-12-18 (nodejs/Release `schedule.json`): Node 26
 
 - Runtime: **Node.js 26 LTS** for the backend, the Angular toolchain, and CI.
 - Framework: **NestJS** (12.x at the time of writing), one Nest module per §6 feature folder.
-- Role and tenant checks are Nest guards; request validation uses DTOs at the controller boundary; the OpenAPI document from EAIP-004 is the contract the controllers must match.
+- Role and tenant checks are Nest guards; request validation uses DTOs at the controller boundary (Zod schemas, [ADR-0021](0021-node-request-validation.md)); the OpenAPI document from EAIP-004 is the contract the controllers must match.
 
 ## Consequences
 

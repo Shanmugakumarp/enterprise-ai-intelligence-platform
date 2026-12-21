@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { HealthCheck } from '../../src/app/health.js';
+import type { HealthCheck } from '../../src/shared/health-check.js';
 import { buildApp, testConfig } from './app.js';
 
 const down: HealthCheck = () => Promise.resolve(false);

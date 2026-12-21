@@ -2,12 +2,7 @@
 import { Controller, Get, Inject, Logger } from '@nestjs/common';
 
 import { APP_CONFIG, type AppConfig } from '../shared/config.js';
-
-/**
- * Resolves true when the dependency answers. `signal` aborts when the check's time is up; the
- * check should stop its work then. A rejection counts as down.
- */
-export type HealthCheck = (signal: AbortSignal) => Promise<boolean>;
+import type { HealthCheck } from '../shared/health-check.js';
 
 export interface HealthChecks {
   readonly ai_service: HealthCheck;
