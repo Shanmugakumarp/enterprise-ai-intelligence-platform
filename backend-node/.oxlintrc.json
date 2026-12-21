@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "node", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-explicit-any": "error",
+    // Nest modules are decorated classes, often with only a static forRoot().
+    "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+    // Nest types its factory options as classes; passing an object literal is the documented API.
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expectProblem"] }]
+  },
+  "overrides": [
+    {
+      // HTTP response bodies and child-process errors are untyped; the assertions check them.
+      "files": ["test/**"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off"
+      }
+    }
+  ],
+  "env": {
+    "node": true
+  }
+}
