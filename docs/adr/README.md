@@ -26,3 +26,4 @@ Format: title, status, date, the `BUILD_SPEC.md` §19 row or backlog item it set
 | [0018](0018-node-backend-modules.md) | Node backend modules beyond and instead of §6's list | Accepted | Node module layout |
 | [0019](0019-internal-service-token.md) | Signed per-call token from the Node API to the AI service | Accepted | Service-to-service authentication |
 | [0020](0020-row-level-security-scope.md) | Row-level security only where the SQL is model-generated | Accepted | Row-level security |
+| [0021](0021-node-request-validation.md) | Node request validation with Zod through Standard Schema | Accepted | Node validation mechanism (amends 0001) |

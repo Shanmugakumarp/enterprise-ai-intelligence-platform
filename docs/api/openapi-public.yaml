@@ -50,7 +50,9 @@ paths:
       security: []
       responses:
         '200':
-          description: Health report; `status` is `ok` only when every component is up.
+          description: >-
+            Health report; `status` is `ok` when every component is up, `down` when the
+            AI service and the database are both down, and `degraded` otherwise.
           content:
             application/json:
               schema:
